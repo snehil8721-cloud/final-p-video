@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>StreamHub Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f0f0f;color:#fff;font-family:Arial,Helvetica,sans-serif}
+a{color:#8ab4ff}
+.top{position:sticky;top:0;z-index:5;background:#111;border-bottom:1px solid #252525;padding:12px 4%;display:flex;gap:14px;align-items:center}
+.logo{font-size:20px;font-weight:700}.logo b{color:#ff1744}.logo small{color:#aaa;font-weight:400;font-size:14px;margin-left:8px}
+.grow{flex:1}
+.wrap{max-width:1050px;margin:auto;padding:22px 4% 60px}
+.card{background:#181818;border:1px solid #2c2c2c;border-radius:14px;padding:18px;margin-bottom:22px}
+h2{margin:0 0 12px;font-size:18px}
+.field{width:100%;padding:11px 12px;background:#222;border:1px solid #444;border-radius:8px;color:#fff;font-size:14px;margin:6px 0}
+.field:focus{outline:1px solid #ff1744}
+.line{display:flex;gap:8px;align-items:center}
+.line .field{margin:6px 0}
+button{font:inherit;font-size:14px;cursor:pointer;border-radius:8px;border:0;padding:9px 14px;background:#2b2b2b;color:#fff}
+button:hover{background:#383838}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:#ff1744;font-weight:700}.primary:hover{background:#ff3d63}
+.danger{background:#5a1620}.danger:hover{background:#7d1c2b}
+.note{color:#aaa;font-size:13px;line-height:1.5}
+.msg{margin-top:8px;font-size:14px;min-height:20px}.ok{color:#7be08a}.bad{color:#ff8a8a}
+progress{width:100%;height:10px;margin-top:8px;display:none}
+.login{max-width:380px;margin:12vh auto;text-align:center}
+.row{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid #2a2a2a}
+.row:first-child{border-top:0}
+.tb{aspect-ratio:16/9;background:#222;border-radius:8px;overflow:hidden;position:relative}
+.tb img{width:100%;height:100%;object-fit:cover;display:block}
+.tb span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#777;font-size:12px}
+.badges{font-size:12px;color:#aaa;margin-bottom:4px}
+.badge{display:inline-block;background:#2b2b2b;border-radius:10px;padding:2px 8px;margin-right:6px}
+.badge.old{background:#2a3350}.badge.hid{background:#5a4a16}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}
+.actions input[type=number]{width:70px;padding:8px;background:#222;border:1px solid #444;border-radius:8px;color:#fff}
+.row.hidden-row .tb,.row.hidden-row .field{opacity:.55}
+.empty{color:#aaa;text-align:center;padding:30px}
+@media(max-width:700px){.row{grid-template-columns:1fr}.tb{max-width:320px}.top{padding:10px 12px}}
+[hidden]{display:none!important}
+</style></head>
+<body>
+<header class="top"><div class="logo">Stream<b>Hub</b><small>Admin</small></div><span class="grow"></span><span id="botInfo" class="note"></span><a href="/" target="_blank">View site ↗</a><button id="logout" hidden>Log out</button></header>
+
+<div id="loginBox" class="wrap login" hidden>
+  <div class="card"><h2>Admin login</h2>
+    <p class="note" id="loginNote">Enter your admin password.</p>
+    <input id="pw" class="field" type="password" placeholder="Password" autocomplete="current-password">
+    <button id="loginBtn" class="primary" style="width:100%;margin-top:6px">Log in</button>
+    <div id="loginMsg" class="msg bad"></div>
+  </div>
+</div>
+
+<main id="app" class="wrap" hidden>
+  <section class="card">
+    <h2>Upload a video</h2>
+    <div class="line"><input id="upTitle" class="field" placeholder="Title (e.g. Video 770)"><button id="upNext" title="Fill in the next number">＋ Next #</button></div>
+    <input id="upDesc" class="field" placeholder="Short description (optional)">
+    <input id="upFile" class="field" type="file" accept="video/*">
+    <button id="upBtn" class="primary">Upload</button>
+    <progress id="upBar" max="100" value="0"></progress>
+    <div id="upMsg" class="msg"></div>
+    <p class="note">Goes straight to your Google Drive folder. Big files (300-500 MB) are fine; keep this tab open until it says done.</p>
+  </section>
+
+  <section class="card">
+    <h2>Videos <span id="count" class="note"></span></h2>
+    <div id="list"></div>
+    <input id="imgPick" type="file" accept="image/*" hidden>
+  </section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=(s='')=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+let me={},items=[],pickFor=null;
+
+async function api(url,opt={}){
+  const o={credentials:'same-origin',...opt,headers:{...(opt.body?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}};
+  if(o.body&&typeof o.body!=='string')o.body=JSON.stringify(o.body);
+  const r=await fetch(url,o);let d={};try{d=await r.json()}catch(e){}
+  if(r.status===401&&!url.includes('/login')){showLogin()}
+  if(!r.ok)throw new Error(d.error||('Error '+r.status));return d}
+function say(el,t,cls){el.textContent=t;el.className='msg '+(cls||'')}
+
+// ---------- login ----------
+function showLogin(){$('#app').hidden=true;$('#logout').hidden=true;$('#loginBox').hidden=false;$('#pw').focus()}
+async function start(){
+  try{me=await api('/api/admin/me')}catch(e){me={}}
+  if(!me.configured){$('#loginBox').hidden=false;$('#pw').hidden=true;$('#loginBtn').hidden=true;$('#loginNote').innerHTML='Admin is not set up yet.<br>Add a line <b>ADMIN_PASSWORD=your-password</b> to the <b>.env</b> file, then restart the server and reload this page.';return}
+  if(!me.loggedIn)return showLogin();
+  $('#loginBox').hidden=true;$('#app').hidden=false;$('#logout').hidden=false;$('#botInfo').textContent=me.bot?`Telegram bot on · ${me.botUsers} users`:'Telegram bot off';loadAll()}
+$('#loginBtn').onclick=async()=>{try{await api('/api/admin/login',{method:'POST',body:{password:$('#pw').value}});$('#pw').value='';say($('#loginMsg'),'');start()}catch(e){say($('#loginMsg'),e.message,'bad')}};
+$('#pw').onkeydown=e=>{if(e.key==='Enter')$('#loginBtn').click()};
+$('#logout').onclick=async()=>{await api('/api/admin/logout',{method:'POST'}).catch(()=>{});location.reload()};
+
+// ---------- list ----------
+async function loadAll(){
+  const [up,ov,views,html]=await Promise.all([
+    fetch('/api/videos').then(r=>r.json()).catch(()=>[]),
+    fetch('/api/overrides').then(r=>r.json()).catch(()=>({overrides:{},thumbs:{}})),
+    fetch('/api/views').then(r=>r.json()).catch(()=>({})),
+    fetch('/index.html').then(r=>r.text()).catch(()=>'')]);
+  const thumbs=ov.thumbs||{},o=ov.overrides||{};
+  const tsrc=id=>thumbs[id]?`/thumbs/${id}.jpg?v=${thumbs[id]}`:'';
+  items=up.map(v=>({id:v.id,kind:'uploaded',title:v.title,description:v.description||'',views:views[v.id]??v.views??0,thumb:v.thumbnail&&v.thumbnail.startsWith('/thumbs/')?v.thumbnail:'',hidden:false}));
+  // old videos live in index.html; read them from there so there is a single list to maintain
+  const re=/\['([^']*)','([^']*)','https:\/\/drive\.google\.com\/file\/d\/([\w-]+)\/preview'\]/g;let m;
+  while((m=re.exec(html))){const id=m[3],e=o[id]||{};items.push({id,kind:'old',title:e.title||m[1],description:e.description!==undefined?e.description:m[2],views:views[id]??0,thumb:tsrc(id),hidden:!!e.hidden})}
+  render()}
+function render(){
+  $('#count').textContent=items.length?`(${items.length})`:'';
+  $('#list').innerHTML=items.length?items.map(v=>`<div class="row${v.hidden?' hidden-row':''}" data-id="${esc(v.id)}">
+    <div class="tb">${v.thumb?`<img src="${esc(v.thumb)}" alt="" onerror="this.remove()">`:''}<span>${v.thumb?'':'No thumbnail yet'}</span></div>
+    <div>
+      <div class="badges"><span class="badge ${v.kind==='old'?'old':''}">${v.kind==='old'?'Old video':'Uploaded'}</span>${v.hidden?'<span class="badge hid">Hidden from site</span>':''}${v.views} views</div>
+      <div class="line"><input class="field t" value="${esc(v.title)}" placeholder="Title"><button data-a="num" title="Use next number">#</button></div>
+      <input class="field d" value="${esc(v.description)}" placeholder="Description">
+      <div class="actions">
+        <button class="primary" data-a="save">Save</button>
+        <button data-a="img">Thumbnail: choose image</button>
+        <button data-a="frame">Thumbnail: frame at</button><input type="number" class="sec" min="0" value="3" title="seconds"> s
+        <button data-a="reset" title="Back to automatic thumbnail">Reset</button>
+        ${v.kind==='old'?`<button data-a="hide">${v.hidden?'Show on site':'Hide from site'}</button>`:'<button class="danger" data-a="del">Delete</button>'}
+      </div>
+      <div class="msg"></div>
+    </div></div>`).join(''):'<div class="empty">No videos yet.</div>'}
+
+// next number = highest number found at the end of any title + 1
+function nextNumber(){let max=0;const all=[...items.map(v=>v.title),...[...document.querySelectorAll('.row .t')].map(i=>i.value)];for(const t of all){const m=/(\d+)\s*$/.exec(t||'');if(m)max=Math.max(max,+m[1])}return max+1}
+$('#upNext').onclick=()=>{$('#upTitle').value='Video '+nextNumber()};
+
+$('#list').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;
+  const row=b.closest('.row'),id=row.dataset.id,msg=row.querySelector('.msg'),v=items.find(x=>x.id===id),a=b.dataset.a;
+  try{
+    if(a==='num'){row.querySelector('.t').value='Video '+nextNumber();return}
+    if(a==='save'){await api('/api/admin/videos/'+encodeURIComponent(id),{method:'PUT',body:{title:row.querySelector('.t').value,description:row.querySelector('.d').value}});v.title=row.querySelector('.t').value;v.description=row.querySelector('.d').value;say(msg,'Saved','ok');return}
+    if(a==='hide'){await api('/api/admin/videos/'+encodeURIComponent(id),{method:'PUT',body:{hidden:!v.hidden}});v.hidden=!v.hidden;render();return}
+    if(a==='del'){if(!confirm(`Delete "${v.title}"?\n\nIt is removed from the site and the file is moved to your Google Drive trash.`))return;
+      const r=await api('/api/admin/videos/'+encodeURIComponent(id),{method:'DELETE'});items=items.filter(x=>x.id!==id);render();say($('#upMsg'),r.trashed?'Deleted (file is in your Drive trash).':'Removed from site, but the Drive file could not be trashed. Delete it in Drive by hand.',r.trashed?'ok':'bad');return}
+    if(a==='img'){pickFor=id;$('#imgPick').click();return}
+    if(a==='frame'){say(msg,'Making thumbnail...');const sec=+row.querySelector('.sec').value||0;let done=false;
+      try{const img=await grabFrame('/api/videos/'+encodeURIComponent(id)+'/stream',sec);await api('/api/admin/videos/'+encodeURIComponent(id)+'/thumbnail',{method:'POST',body:{image:img}});done=true}catch(err){console.warn(err)}
+      if(!done){await api('/api/admin/videos/'+encodeURIComponent(id)+'/thumbnail/auto',{method:'POST',body:{time:sec}})}
+      setThumb(row,id);say(msg,'Thumbnail updated','ok');return}
+    if(a==='reset'){say(msg,'Resetting...');const r=await api('/api/admin/videos/'+encodeURIComponent(id)+'/thumbnail',{method:'DELETE'});v.thumb='';if(r.regenerated)setThumb(row,id,r.v);else{row.querySelector('.tb').innerHTML='<span>Will be created automatically</span>'}say(msg,'Reset to automatic thumbnail','ok');return}
+  }catch(err){say(msg,err.message,'bad')}});
+function setThumb(row,id,ver){const tb=row.querySelector('.tb');tb.innerHTML=`<img src="/thumbs/${encodeURIComponent(id)}.jpg?v=${ver||Date.now()}" alt="">`}
+
+// choose your own thumbnail image
+$('#imgPick').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!pickFor)return;const id=pickFor;pickFor=null;
+  const row=document.querySelector(`.row[data-id="${CSS.escape(id)}"]`),msg=row.querySelector('.msg');
+  try{say(msg,'Uploading thumbnail...');const bmp=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Could not read this image'));i.src=URL.createObjectURL(f)});
+    const c=document.createElement('canvas');c.width=640;c.height=360;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,640,360);
+    const s=Math.max(640/bmp.width,360/bmp.height),w=bmp.width*s,h=bmp.height*s;x.drawImage(bmp,(640-w)/2,(360-h)/2,w,h);
+    await api('/api/admin/videos/'+encodeURIComponent(id)+'/thumbnail',{method:'POST',body:{image:c.toDataURL('image/jpeg',0.88)}});
+    setThumb(row,id);say(msg,'Thumbnail updated','ok')}catch(err){say(msg,err.message,'bad')}};
+
+// grab one frame of a video in the browser (used for "frame at N seconds" and right after an upload)
+function grabFrame(src,time){return new Promise((resolve,reject)=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';let done=false;
+  const fin=(fn,val)=>{if(done)return;done=true;clearTimeout(t);v.removeAttribute('src');v.load();fn(val)};const t=setTimeout(()=>fin(reject,new Error('timeout')),25000);
+  v.onloadedmetadata=()=>{const d=v.duration;try{v.currentTime=time!=null?Math.min(time,isFinite(d)?Math.max(0,d-0.1):time):(isFinite(d)&&d>2?Math.min(d*0.1,10):0.1)}catch(e){fin(reject,e)}};
+  v.onseeked=()=>{try{const w=640,h=Math.round(w*(v.videoHeight||360)/(v.videoWidth||640));const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0,w,h);fin(resolve,c.toDataURL('image/jpeg',0.85))}catch(e){fin(reject,e)}};
+  v.onerror=()=>fin(reject,new Error('video error'));v.src=src})}
+
+// ---------- upload (straight to Drive in chunks) ----------
+function putChunk(url,blob,start,end,total,onBytes){return new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Range',`bytes ${start}-${end-1}/${total}`);x.upload.onprogress=e=>{if(e.lengthComputable)onBytes(start+e.loaded)};x.onload=()=>resolve(x);x.onerror=()=>reject(new Error('network'));x.ontimeout=()=>reject(new Error('network'));x.send(blob)})}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function uploadResumable(file,title,description,onPercent){
+  const s=await api('/api/upload/session',{method:'POST',body:{name:file.name,size:file.size,mimeType:file.type}}).catch(e=>{throw Object.assign(e,{noFallback:true})});
+  const CHUNK=8*1024*1024;let offset=0,started=false,finished=false;
+  while(offset<file.size&&!finished){
+    const end=Math.min(offset+CHUNK,file.size);let x=null,tries=0;
+    while(!x){try{x=await putChunk(s.uploadUrl,file.slice(offset,end),offset,end,file.size,b=>onPercent(Math.floor(b*100/file.size)))}catch(err){if(!started)throw err;if(++tries>5)throw Object.assign(new Error('Upload interrupted. Please try again.'),{noFallback:true});await wait(1000*tries)}
+      if(x&&x.status>=500){x=null;if(++tries>5)throw Object.assign(new Error('Google Drive is busy. Please try again.'),{noFallback:true});await wait(1000*tries)}}
+    if(x.status===200||x.status===201){finished=true;offset=file.size}
+    else if(x.status===308){started=true;const rg=x.getResponseHeader('Range');offset=rg?parseInt(rg.split('-')[1],10)+1:end}
+    else throw Object.assign(new Error('Google Drive rejected the upload.'),{noFallback:started});
+    started=true}
+  return api('/api/upload/complete',{method:'POST',body:{token:s.token,title,description}})}
+async function uploadViaServer(file,title,description){const fd=new FormData();fd.append('title',title);fd.append('description',description);fd.append('video',file);const r=await fetch('/api/upload',{method:'POST',body:fd,credentials:'same-origin'});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Upload failed');return d}
+
+$('#upBtn').onclick=async()=>{
+  const file=$('#upFile').files[0],title=$('#upTitle').value.trim(),desc=$('#upDesc').value.trim(),msg=$('#upMsg'),bar=$('#upBar'),btn=$('#upBtn');
+  if(!title)return say(msg,'Please enter a title (or press “Next #”).','bad');
+  if(!file||!file.type.startsWith('video/'))return say(msg,'Please choose a video file.','bad');
+  btn.disabled=true;bar.style.display='block';bar.value=0;say(msg,'Uploading... 0%');
+  try{
+    let item;
+    try{item=await uploadResumable(file,title,desc,p=>{bar.value=p;say(msg,`Uploading... ${p}%`)})}
+    catch(err){if(err.noFallback)throw err;console.warn('Direct upload failed, using server upload',err);say(msg,'Uploading (slower route)...');item=await uploadViaServer(file,title,desc)}
+    say(msg,'Making thumbnail...');
+    const u=URL.createObjectURL(file);try{const img=await grabFrame(u);await fetch(`/api/videos/${encodeURIComponent(item.id)}/thumbnail`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:img})})}catch(e){console.warn('browser thumbnail skipped',e)}finally{URL.revokeObjectURL(u)}
+    say(msg,`Uploaded “${item.title}”`,'ok');$('#upTitle').value='';$('#upDesc').value='';$('#upFile').value='';bar.style.display='none';await loadAll()
+  }catch(err){say(msg,err.message||'Upload failed','bad')}finally{btn.disabled=false}};
+
+start();
+</script>
+</body></html>

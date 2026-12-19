@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: streamhub
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    disk:
+      name: streamhub-data
+      mountPath: /data
+      sizeGB: 1
+    # Sirf naye variables ke khali slot. Baaki existing env vars
+    # (Google wale, ADMIN_PASSWORD) yahan nahi hain, wo jaise hain waise rahenge.
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: WEBAPP_URL
+        sync: false
