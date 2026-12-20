@@ -153,6 +153,30 @@ body:has(#watchView:not([hidden])){overflow:auto}
  .watch-meta{margin-left:12px;margin-right:12px}
  .watch-grid>aside{border-left:0;border-top:1px solid #2a2a2a;padding:16px 12px 24px;margin-top:18px}
 }
+
+/* ===== Aesthetic refresh ===== */
+body{background:radial-gradient(1200px 500px at 50% -200px,#2a0a12 0%,#0f0f0f 55%);font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+.top{background:#0f0f0fd9;border-bottom:1px solid #ffffff14}
+.logo{letter-spacing:.3px}
+.logo b{background:linear-gradient(90deg,#ff1744,#ff6a00);-webkit-background-clip:text;background-clip:text;color:transparent}
+.search{background:#ffffff0d;border:1px solid #ffffff1f;transition:border-color .2s,background .2s}
+.search:focus{background:#ffffff14}
+.chip{background:#ffffff12;transition:background .2s,transform .15s}
+.chip:hover{background:#ffffff24;transform:translateY(-1px)}
+.card{transition:transform .18s ease}
+.card:hover{transform:translateY(-3px)}
+.thumb{border-radius:14px;box-shadow:0 8px 24px #0009}
+.card:hover .thumb{outline:1px solid #ff174466;box-shadow:0 14px 34px #000c}
+.play{background:linear-gradient(135deg,#ff1744,#ff6a00);color:#fff;font-weight:700;border-radius:999px;padding:7px 12px;box-shadow:0 6px 16px #ff174455}
+.card .title{font-size:15px}
+.card .meta{color:#9a9a9a}
+.watch-title{letter-spacing:.2px}
+.related-card{border-radius:12px;padding:8px 8px 12px;transition:background .2s}
+.related-card:hover{background:#ffffff0a}
+.watch-dialog .ytp{border-radius:16px}
+::-webkit-scrollbar{width:10px;height:8px}
+::-webkit-scrollbar-thumb{background:#333;border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
 </style></head>
 <body>
 <header class="top"><div class="logo" onclick="goHome()" style="cursor:pointer">Stream<b>Hub</b></div><input id="search" class="search" placeholder="Search videos..."></header>
