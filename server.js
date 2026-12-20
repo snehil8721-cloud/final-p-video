@@ -14,16 +14,42 @@ function readViews(){return fs.existsSync(VIEWS)?JSON.parse(fs.readFileSync(VIEW
 function videoList(){const views=readViews();return read().map(v=>({...v,views:views[v.id]??v.views??0,thumbnail:thumbVer(v.id)?`/thumbs/${v.id}.jpg?v=${thumbVer(v.id)}`:(v.thumbnail||`https://drive.google.com/thumbnail?id=${v.id}&sz=w640`)}))}
 function oauth(){return new google.auth.OAuth2(process.env.GOOGLE_CLIENT_ID,process.env.GOOGLE_CLIENT_SECRET,process.env.GOOGLE_REDIRECT_URI)}
 function drive(){const o=oauth();o.setCredentials({refresh_token:process.env.GOOGLE_REFRESH_TOKEN});return google.drive({version:'v3',auth:o})}
+
+// ---- Recover uploads from Drive (added): if the server restarted and the
+// local list reset (e.g. Render free tier has no disk), uploaded videos are
+// still in the Drive folder, so bring back any that are missing from the list.
+let lastRecover=0,recoverPromise=null;
+async function recoverUploads(force){
+ if(!process.env.GOOGLE_REFRESH_TOKEN)return;
+ if(recoverPromise)return recoverPromise;
+ if(!force&&Date.now()-lastRecover<60000)return;
+ lastRecover=Date.now();
+ recoverPromise=(async()=>{
+  try{
+   const folder=process.env.GOOGLE_DRIVE_FOLDER_ID;
+   const q=folder?`'${folder}' in parents and trashed=false and mimeType contains 'video/'`:`appProperties has { key='sh' } and trashed=false`;
+   const l=await drive().files.list({q,fields:'files(id,name,createdTime)',pageSize:100,orderBy:'createdTime desc',supportsAllDrives:true,includeItemsFromAllDrives:true});
+   const all=read();let changed=false;
+   for(const f of (l.data.files||[]).reverse()){
+    if(!all.some(v=>v.id===f.id)){all.unshift({id:f.id,title:String(f.name||'Video').slice(0,150),description:'',url:`https://drive.google.com/file/d/${f.id}/preview`,thumbnail:`https://drive.google.com/thumbnail?id=${f.id}&sz=w640`,views:0,createdAt:f.createdTime||new Date().toISOString()});changed=true}
+   }
+   if(changed){write(all);console.log('Recovered uploaded videos from Drive:',all.length)}
+  }catch(e){console.error('Could not recover uploads from Drive',e.response?.data||e.message)}
+ })();
+ try{await recoverPromise}finally{recoverPromise=null}
+}
 app.get('/healthz',(req,res)=>res.json({ok:true}));
 app.use(express.static(path.join(__dirname,'public')));
-app.get('/api/videos',(req,res)=>res.json(videoList()));
+app.get('/api/videos',async(req,res)=>{await recoverUploads();res.json(videoList())});
 app.get('/api/views',(req,res)=>{const views=readViews();for(const v of read())views[v.id]??=v.views||0;res.json(views)});
 app.post('/api/videos/:id/view',(req,res)=>{if(!/^[\w-]{10,}$/.test(req.params.id))return res.status(400).json({error:'Invalid video ID'});const all=read();const v=all.find(x=>x.id===req.params.id);const views=readViews();views[req.params.id]=(views[req.params.id]??v?.views??0)+1;fs.writeFileSync(VIEWS,JSON.stringify(views,null,2));res.json({views:views[req.params.id]})});
 app.get('/api/videos/:id/stream',async(req,res)=>{
  const id=req.params.id,range=req.headers.range;
  const sfd=req.headers['sec-fetch-dest'],sfs=req.headers['sec-fetch-site'];
  if((sfd&&sfd!=='video'&&sfd!=='empty')||(sfs&&sfs!=='same-origin'))return res.status(403).json({error:'Direct access is not allowed'});
- if(!/^[\w-]{10,}$/.test(id)||(!LEGACY_IDS.has(id)&&!read().some(v=>v.id===id)))return res.status(404).json({error:'Video not found'});
+ if(!/^[\w-]{10,}$/.test(id))return res.status(404).json({error:'Video not found'});
+ if(!LEGACY_IDS.has(id)&&!read().some(v=>v.id===id))await recoverUploads(true);
+ if(!LEGACY_IDS.has(id)&&!read().some(v=>v.id===id))return res.status(404).json({error:'Video not found'});
  if(range&&!/^bytes=\d*-\d*$/.test(range))return res.status(416).json({error:'Invalid video range'});
  if(!process.env.GOOGLE_CLIENT_ID||!process.env.GOOGLE_CLIENT_SECRET)return res.status(503).json({error:'Google OAuth is not configured. Fill in the Google client ID and secret in .env, then restart StreamHub.'});
  if(!process.env.GOOGLE_REFRESH_TOKEN)return res.status(503).json({error:'Google Drive is not authorized. Visit /oauth2/start, save the returned refresh token in .env, then restart StreamHub.'});
