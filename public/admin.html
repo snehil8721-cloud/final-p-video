@@ -58,7 +58,6 @@ progress{width:100%;height:10px;margin-top:8px;display:none}
   <section class="card">
     <h2>Upload a video</h2>
     <div class="line"><input id="upTitle" class="field" placeholder="Title (e.g. Video 770)"><button id="upNext" title="Fill in the next number">＋ Next #</button></div>
-    <input id="upDesc" class="field" placeholder="Short description (optional)">
     <input id="upFile" class="field" type="file" accept="video/*">
     <button id="upBtn" class="primary">Upload</button>
     <progress id="upBar" max="100" value="0"></progress>
@@ -106,10 +105,10 @@ async function loadAll(){
     fetch('/index.html').then(r=>r.text()).catch(()=>'')]);
   const thumbs=ov.thumbs||{},o=ov.overrides||{};
   const tsrc=id=>thumbs[id]?`/thumbs/${id}.jpg?v=${thumbs[id]}`:'';
-  items=up.map(v=>({id:v.id,kind:'uploaded',title:v.title,description:v.description||'',views:views[v.id]??v.views??0,thumb:v.thumbnail&&v.thumbnail.startsWith('/thumbs/')?v.thumbnail:'',hidden:false}));
+  items=up.map(v=>({id:v.id,kind:'uploaded',title:v.title,views:views[v.id]??v.views??0,thumb:v.thumbnail&&v.thumbnail.startsWith('/thumbs/')?v.thumbnail:'',hidden:false}));
   // old videos live in index.html; read them from there so there is a single list to maintain
   const re=/\['([^']*)','([^']*)','https:\/\/drive\.google\.com\/file\/d\/([\w-]+)\/preview'\]/g;let m;
-  while((m=re.exec(html))){const id=m[3],e=o[id]||{};items.push({id,kind:'old',title:e.title||m[1],description:e.description!==undefined?e.description:m[2],views:views[id]??0,thumb:tsrc(id),hidden:!!e.hidden})}
+  while((m=re.exec(html))){const id=m[3],e=o[id]||{};items.push({id,kind:'old',title:e.title||m[1],views:views[id]??0,thumb:tsrc(id),hidden:!!e.hidden})}
   render()}
 function render(){
   $('#count').textContent=items.length?`(${items.length})`:'';
@@ -118,7 +117,6 @@ function render(){
     <div>
       <div class="badges"><span class="badge ${v.kind==='old'?'old':''}">${v.kind==='old'?'Old video':'Uploaded'}</span>${v.hidden?'<span class="badge hid">Hidden from site</span>':''}${v.views} views</div>
       <div class="line"><input class="field t" value="${esc(v.title)}" placeholder="Title"><button data-a="num" title="Use next number">#</button></div>
-      <input class="field d" value="${esc(v.description)}" placeholder="Description">
       <div class="actions">
         <button class="primary" data-a="save">Save</button>
         <button data-a="img">Thumbnail: choose image</button>
@@ -138,7 +136,7 @@ $('#list').addEventListener('click',async e=>{
   const row=b.closest('.row'),id=row.dataset.id,msg=row.querySelector('.msg'),v=items.find(x=>x.id===id),a=b.dataset.a;
   try{
     if(a==='num'){row.querySelector('.t').value='Video '+nextNumber();return}
-    if(a==='save'){await api('/api/admin/videos/'+encodeURIComponent(id),{method:'PUT',body:{title:row.querySelector('.t').value,description:row.querySelector('.d').value}});v.title=row.querySelector('.t').value;v.description=row.querySelector('.d').value;say(msg,'Saved','ok');return}
+    if(a==='save'){await api('/api/admin/videos/'+encodeURIComponent(id),{method:'PUT',body:{title:row.querySelector('.t').value}});v.title=row.querySelector('.t').value;say(msg,'Saved','ok');return}
     if(a==='hide'){await api('/api/admin/videos/'+encodeURIComponent(id),{method:'PUT',body:{hidden:!v.hidden}});v.hidden=!v.hidden;render();return}
     if(a==='del'){if(!confirm(`Delete "${v.title}"?\n\nIt is removed from the site and the file is moved to your Google Drive trash.`))return;
       const r=await api('/api/admin/videos/'+encodeURIComponent(id),{method:'DELETE'});items=items.filter(x=>x.id!==id);render();say($('#upMsg'),r.trashed?'Deleted (file is in your Drive trash).':'Removed from site, but the Drive file could not be trashed. Delete it in Drive by hand.',r.trashed?'ok':'bad');return}
@@ -171,7 +169,7 @@ function grabFrame(src,time){return new Promise((resolve,reject)=>{const v=docum
 // ---------- upload (straight to Drive in chunks) ----------
 function putChunk(url,blob,start,end,total,onBytes){return new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Range',`bytes ${start}-${end-1}/${total}`);x.upload.onprogress=e=>{if(e.lengthComputable)onBytes(start+e.loaded)};x.onload=()=>resolve(x);x.onerror=()=>reject(new Error('network'));x.ontimeout=()=>reject(new Error('network'));x.send(blob)})}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function uploadResumable(file,title,description,onPercent){
+async function uploadResumable(file,title,onPercent){
   const s=await api('/api/upload/session',{method:'POST',body:{name:file.name,size:file.size,mimeType:file.type}}).catch(e=>{throw Object.assign(e,{noFallback:true})});
   const CHUNK=8*1024*1024;let offset=0,started=false,finished=false;
   while(offset<file.size&&!finished){
@@ -182,21 +180,21 @@ async function uploadResumable(file,title,description,onPercent){
     else if(x.status===308){started=true;const rg=x.getResponseHeader('Range');offset=rg?parseInt(rg.split('-')[1],10)+1:end}
     else throw Object.assign(new Error('Google Drive rejected the upload.'),{noFallback:started});
     started=true}
-  return api('/api/upload/complete',{method:'POST',body:{token:s.token,title,description}})}
-async function uploadViaServer(file,title,description){const fd=new FormData();fd.append('title',title);fd.append('description',description);fd.append('video',file);const r=await fetch('/api/upload',{method:'POST',body:fd,credentials:'same-origin'});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Upload failed');return d}
+  return api('/api/upload/complete',{method:'POST',body:{token:s.token,title}})}
+async function uploadViaServer(file,title){const fd=new FormData();fd.append('title',title);fd.append('video',file);const r=await fetch('/api/upload',{method:'POST',body:fd,credentials:'same-origin'});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Upload failed');return d}
 
 $('#upBtn').onclick=async()=>{
-  const file=$('#upFile').files[0],title=$('#upTitle').value.trim(),desc=$('#upDesc').value.trim(),msg=$('#upMsg'),bar=$('#upBar'),btn=$('#upBtn');
+  const file=$('#upFile').files[0],title=$('#upTitle').value.trim(),msg=$('#upMsg'),bar=$('#upBar'),btn=$('#upBtn');
   if(!title)return say(msg,'Please enter a title (or press “Next #”).','bad');
   if(!file||!file.type.startsWith('video/'))return say(msg,'Please choose a video file.','bad');
   btn.disabled=true;bar.style.display='block';bar.value=0;say(msg,'Uploading... 0%');
   try{
     let item;
-    try{item=await uploadResumable(file,title,desc,p=>{bar.value=p;say(msg,`Uploading... ${p}%`)})}
-    catch(err){if(err.noFallback)throw err;console.warn('Direct upload failed, using server upload',err);say(msg,'Uploading (slower route)...');item=await uploadViaServer(file,title,desc)}
+    try{item=await uploadResumable(file,title,p=>{bar.value=p;say(msg,`Uploading... ${p}%`)})}
+    catch(err){if(err.noFallback)throw err;console.warn('Direct upload failed, using server upload',err);say(msg,'Uploading (slower route)...');item=await uploadViaServer(file,title)}
     say(msg,'Making thumbnail...');
     const u=URL.createObjectURL(file);try{const img=await grabFrame(u);await fetch(`/api/videos/${encodeURIComponent(item.id)}/thumbnail`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:img})})}catch(e){console.warn('browser thumbnail skipped',e)}finally{URL.revokeObjectURL(u)}
-    say(msg,`Uploaded “${item.title}”`,'ok');$('#upTitle').value='';$('#upDesc').value='';$('#upFile').value='';bar.style.display='none';await loadAll()
+    say(msg,`Uploaded “${item.title}”`,'ok');$('#upTitle').value='';$('#upFile').value='';bar.style.display='none';await loadAll()
   }catch(err){say(msg,err.message||'Upload failed','bad')}finally{btn.disabled=false}};
 
 start();
