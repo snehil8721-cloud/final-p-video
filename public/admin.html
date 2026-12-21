@@ -68,8 +68,8 @@ progress{width:100%;height:10px;margin-top:8px;display:none}
 
   <section class="card">
     <h2>Bot par message bhejo</h2>
-    <textarea id="bcText" class="field" rows="3" placeholder="Apna message likho... ye un sab logo ko jayega jinhone bot start kiya hai"></textarea>
-    <button id="bcBtn" class="primary">Sab ko bhejo</button>
+    <textarea id="bcText" class="field" rows="3" placeholder="Send message"></textarea>
+    <button id="bcBtn" class="primary">Send</button>
     <div id="bcMsg" class="msg"></div>
   </section>
 
@@ -223,7 +223,7 @@ $('#bcBtn').onclick=async()=>{
   try{const r=await api('/api/admin/broadcast',{method:'POST',body:{text}});
     say(msg,`Bhej diya — ${r.sent}/${r.total} logo ko gaya${r.failed?`, ${r.failed} ko nahi gaya (bot block kiya hoga)`:''}.`,'ok');
     $('#bcText').value='';
-  }catch(err){say(msg,err.message||'Message nahi gaya','bad')}finally{btn.disabled=false}};
+  }catch(err){say(msg,err.message==='Error 404'?'Server par nayi server.js abhi deploy nahi hui hai — GitHub me server.js badal kar Render deploy hone do, phir bhejo.':(err.message||'Message nahi gaya'),'bad')}finally{btn.disabled=false}};
 
 start();
 </script>
