@@ -40,6 +40,7 @@ async function ensureStateLoaded(){
     if(st.views&&typeof st.views==='object')fs.writeFileSync(VIEWS,JSON.stringify(st.views,null,2));
     if(st.overrides&&typeof st.overrides==='object')fs.writeFileSync(OVR,JSON.stringify(st.overrides,null,2));
     if(Array.isArray(st.botUsers)){const merged=[...st.botUsers];for(const u of readBotUsers())if(!merged.some(x=>x.id===u.id))merged.push(u);fs.writeFileSync(BOT_USERS,JSON.stringify(merged,null,2))}
+    if(Array.isArray(st.broadcasts))fs.writeFileSync(BROADCASTS,JSON.stringify(st.broadcasts,null,2));
     console.log('Loaded saved titles/views from Drive state file');
    }
    stateLoaded=true;
@@ -53,7 +54,7 @@ function scheduleSave(){
 async function saveStateToDrive(){
  if(saving)return;saving=true;saveDirty=false;
  try{
-  const body=JSON.stringify({videos:read(),views:readViews(),overrides:readOvr(),botUsers:readBotUsers(),savedAt:new Date().toISOString()});
+  const body=JSON.stringify({videos:read(),views:readViews(),overrides:readOvr(),botUsers:readBotUsers(),broadcasts:readBroadcasts(),savedAt:new Date().toISOString()});
   const media={mimeType:'application/json',body:require('stream').Readable.from([body])};
   if(!stateFileId)stateFileId=await findStateFile();
   if(stateFileId)await drive().files.update({fileId:stateFileId,media,supportsAllDrives:true});
@@ -239,6 +240,22 @@ app.post('/api/admin/broadcast',requireAdmin,express.json({limit:'10kb'}),async(
  if(!BOT_TOKEN)return res.status(503).json({error:'Bot token set nahi hai'});
  try{const r=await broadcastToBotUsers(text);res.json(r)}
  catch(e){console.error('Broadcast failed',e);res.status(500).json({error:'Message bhejne me dikkat aayi'})}});
+
+app.get('/api/admin/broadcasts',requireAdmin,async(req,res)=>{await ensureStateLoaded();
+ res.json(readBroadcasts().map(b=>({id:b.id,text:b.text,at:b.at,count:(b.messages||[]).length,deleted:!!b.deleted})))});
+app.post('/api/admin/broadcasts/:id/delete',requireAdmin,async(req,res)=>{
+ await ensureStateLoaded();
+ const all=readBroadcasts();const rec=all.find(b=>b.id===req.params.id);
+ if(!rec)return res.status(404).json({error:'Message nahi mila'});
+ if(rec.deleted)return res.json({deleted:0,already:true});
+ let deleted=0,failed=0;
+ for(const m of rec.messages||[]){
+  try{await tg('deleteMessage',{chat_id:m.chatId,message_id:m.messageId});deleted++}
+  catch(e){failed++}
+  await new Promise(r=>setTimeout(r,60));
+ }
+ rec.deleted=true;rec.messages=[];writeBroadcasts(all);
+ res.json({deleted,failed})});
 app.post('/api/admin/videos/:id/thumbnail',requireAdmin,express.json({limit:'700kb'}),(req,res)=>{
  if(!known(req.params.id))return res.status(404).json({error:'Video not found'});
  const b=parseJpegDataUrl(req.body?.image);if(!b)return res.status(400).json({error:'Invalid image'});
@@ -283,17 +300,22 @@ function tg(method,params={}){return new Promise((resolve,reject)=>{
 function openKeyboard(){const u=webAppUrl();return u?{inline_keyboard:[[{text:process.env.BOT_BUTTON_TEXT||'▶ Open StreamHub',web_app:{url:u}}]]}:undefined}
 
 // ---- Bot broadcast (added): message everyone who started the bot ----
+const BROADCASTS=path.join(DATA_DIR,'broadcasts.json');
+function readBroadcasts(){try{return JSON.parse(fs.readFileSync(BROADCASTS,'utf8'))}catch(e){return[]}}
+function writeBroadcasts(b){fs.writeFileSync(BROADCASTS,JSON.stringify(b.slice(0,20),null,2));scheduleSave()}
 async function broadcastToBotUsers(text){
  if(!BOT_TOKEN)return{sent:0,failed:0,total:0};
  await ensureStateLoaded();
- const users=readBotUsers();let sent=0,failed=0;const dead=new Set();
+ const users=readBotUsers();let sent=0,failed=0;const dead=new Set();const delivered=[];
  for(const u of users){
-  try{await tg('sendMessage',{chat_id:u.id,text,reply_markup:openKeyboard()});sent++}
+  try{const m=await tg('sendMessage',{chat_id:u.id,text,reply_markup:openKeyboard()});sent++;if(m&&m.message_id)delivered.push({chatId:u.id,messageId:m.message_id})}
   catch(e){failed++;if(e.code===403)dead.add(u.id)}
   await new Promise(r=>setTimeout(r,60));
  }
  if(dead.size){fs.writeFileSync(BOT_USERS,JSON.stringify(users.filter(u=>!dead.has(u.id)),null,2));scheduleSave()}
- return{sent,failed,total:users.length}}
+ const rec={id:Date.now().toString(36),text:text.slice(0,300),at:new Date().toISOString(),messages:delivered,deleted:false};
+ if(delivered.length)writeBroadcasts([rec,...readBroadcasts()]);
+ return{sent,failed,total:users.length,id:rec.id}}
 function notifyNewVideo(item){
  broadcastToBotUsers(`🎬 New Video Uploaded!\n\nHey everyone! A new video is now live. 🔥\n\nTap the button below to watch it now. 👇`).catch(e=>console.error('New video broadcast failed',e.message))}
 async function handleUpdate(up){
