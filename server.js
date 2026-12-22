@@ -295,8 +295,7 @@ async function broadcastToBotUsers(text){
  if(dead.size){fs.writeFileSync(BOT_USERS,JSON.stringify(users.filter(u=>!dead.has(u.id)),null,2));scheduleSave()}
  return{sent,failed,total:users.length}}
 function notifyNewVideo(item){
- broadcastToBotUsers(`🎬 New video uploaded!\n\n${item.title}\n\nTap the button below to watch.`).catch(e=>console.error('New video broadcast failed',e.message))}
-async function handleUpdate(up){
+ broadcastToBotUsers(`🎬 New Video Uploaded!\n\nHey everyone! A new video is now live. 🔥\n\nTap the button below to watch it now. 👇`).catch(e=>console.error('New video broadcast failed',e.message))}
  const m=up.message;if(!m||!m.from||!m.chat||m.chat.type!=='private')return;
  await ensureStateLoaded();
  const users=readBotUsers();
