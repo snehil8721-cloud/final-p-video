@@ -39,7 +39,7 @@ async function ensureStateLoaded(){
     if(Array.isArray(st.videos))fs.writeFileSync(DATA,JSON.stringify(st.videos,null,2));
     if(st.views&&typeof st.views==='object')fs.writeFileSync(VIEWS,JSON.stringify(st.views,null,2));
     if(st.overrides&&typeof st.overrides==='object')fs.writeFileSync(OVR,JSON.stringify(st.overrides,null,2));
-    if(Array.isArray(st.botUsers))fs.writeFileSync(BOT_USERS,JSON.stringify(st.botUsers,null,2));
+    if(Array.isArray(st.botUsers)){const merged=[...st.botUsers];for(const u of readBotUsers())if(!merged.some(x=>x.id===u.id))merged.push(u);fs.writeFileSync(BOT_USERS,JSON.stringify(merged,null,2))}
     console.log('Loaded saved titles/views from Drive state file');
    }
    stateLoaded=true;
@@ -140,7 +140,7 @@ app.get('/api/videos/:id/stream',async(req,res)=>{
 });
 app.get('/oauth2/start',(req,res)=>{const o=oauth();res.redirect(o.generateAuthUrl({access_type:'offline',scope:['https://www.googleapis.com/auth/drive.file','https://www.googleapis.com/auth/drive.readonly'],prompt:'consent'}))});
 app.get('/oauth2/callback',async(req,res)=>{try{const o=oauth();const {tokens}=await o.getToken(req.query.code);let saved='';if(tokens.refresh_token){process.env.GOOGLE_REFRESH_TOKEN=tokens.refresh_token;try{const f=path.join(__dirname,'.env');let t=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'';t=/^GOOGLE_REFRESH_TOKEN=.*$/m.test(t)?t.replace(/^GOOGLE_REFRESH_TOKEN=.*$/m,()=>'GOOGLE_REFRESH_TOKEN='+tokens.refresh_token):t+(t&&!t.endsWith('\n')?'\n':'')+'GOOGLE_REFRESH_TOKEN='+tokens.refresh_token+'\n';fs.writeFileSync(f,t);saved='AUTHORIZED. The token was saved to .env automatically and is already active - uploads work now, no restart needed.\n\n'}catch(e){console.error('Could not save token to .env',e)}}res.type('text').send(saved+'Copy this refresh token into GOOGLE_REFRESH_TOKEN in .env:\n\n'+tokens.refresh_token)}catch(e){res.status(500).send(e.message)}});
-app.post('/api/upload',requireAdmin,upload.single('video'),async(req,res)=>{try{await ensureStateLoaded();if(!req.file)return res.status(400).json({error:'Video is required'});const d=drive();const folder=process.env.GOOGLE_DRIVE_FOLDER_ID||undefined;const file=await d.files.create({requestBody:{name:req.file.originalname,parents:folder?[folder]:undefined},media:{mimeType:req.file.mimetype,body:require('stream').Readable.from(req.file.buffer)},fields:'id,name,webViewLink'});const item={id:file.data.id,title:req.body.title||req.file.originalname,description:req.body.description||'',url:`https://drive.google.com/file/d/${file.data.id}/preview`,thumbnail:`https://drive.google.com/thumbnail?id=${file.data.id}&sz=w640`,views:0,createdAt:new Date().toISOString()};const all=read();all.unshift(item);write(all);res.json(item);notifyNewVideo(item)}catch(e){console.error(e);res.status(500).json({error:'Google Drive upload failed. Check server configuration.'})}});
+app.post('/api/upload',requireAdmin,upload.single('video'),async(req,res)=>{try{await ensureStateLoaded();if(!req.file)return res.status(400).json({error:'Video is required'});const d=drive();const folder=process.env.GOOGLE_DRIVE_FOLDER_ID||undefined;const file=await d.files.create({requestBody:{name:req.file.originalname,parents:folder?[folder]:undefined},media:{mimeType:req.file.mimetype,body:require('stream').Readable.from(req.file.buffer)},fields:'id,name,webViewLink'});const item={id:file.data.id,title:req.body.title||req.file.originalname,category:req.body.category==='hentai'?'hentai':'main',description:req.body.description||'',url:`https://drive.google.com/file/d/${file.data.id}/preview`,thumbnail:`https://drive.google.com/thumbnail?id=${file.data.id}&sz=w640`,views:0,createdAt:new Date().toISOString()};const all=read();all.unshift(item);write(all);res.json(item);notifyNewVideo(item)}catch(e){console.error(e);res.status(500).json({error:'Google Drive upload failed. Check server configuration.'})}});
 // ---- Direct-to-Drive resumable upload (added) ----
 // The server only creates a one-file upload session in YOUR Drive folder; the browser then sends the video
 // to Drive in chunks. Visitors never get Drive access and big files never sit in server memory.
@@ -166,13 +166,13 @@ app.post('/api/upload/session',requireAdmin,express.json({limit:'10kb'}),async(r
 });
 app.post('/api/upload/complete',requireAdmin,express.json({limit:'10kb'}),async(req,res)=>{
  try{await ensureStateLoaded();
-  const {token,title,description}=req.body||{};
+  const {token,title,description,category}=req.body||{};
   if(typeof token!=='string'||!/^[a-f0-9]{32}$/.test(token))return res.status(400).json({error:'Invalid upload token'});
   const d=drive();
   const l=await d.files.list({q:`appProperties has { key='sh' and value='${token}' } and trashed=false`,fields:'files(id,name)',pageSize:1,supportsAllDrives:true,includeItemsFromAllDrives:true});
   const f=l.data.files?.[0];if(!f)return res.status(404).json({error:'Uploaded video was not found in Google Drive'});
   const all=read();const existing=all.find(v=>v.id===f.id);if(existing)return res.json(existing);
-  const item={id:f.id,title:String(title||f.name).slice(0,150),description:String(description||'').slice(0,300),url:`https://drive.google.com/file/d/${f.id}/preview`,thumbnail:`https://drive.google.com/thumbnail?id=${f.id}&sz=w640`,views:0,createdAt:new Date().toISOString()};
+  const item={id:f.id,title:String(title||f.name).slice(0,150),category:category==='hentai'?'hentai':'main',description:String(description||'').slice(0,300),url:`https://drive.google.com/file/d/${f.id}/preview`,thumbnail:`https://drive.google.com/thumbnail?id=${f.id}&sz=w640`,views:0,createdAt:new Date().toISOString()};
   all.unshift(item);write(all);res.json(item);notifyNewVideo(item);serverThumb(f.id).catch(()=>{});
  }catch(e){console.error('Could not finish upload',e.response?.data||e);res.status(500).json({error:'Upload finished but could not be added to StreamHub.'})}
 });
@@ -202,7 +202,7 @@ function requireAdmin(req,res,next){
  const o=req.headers.origin;if(o&&req.method!=='GET'){try{if(new URL(o).host!==req.get('host'))return res.status(403).json({error:'Bad origin'})}catch(e){return res.status(403).json({error:'Bad origin'})}}
  next()}
 app.get('/admin',(req,res)=>{res.set('Cache-Control','no-store');res.sendFile(path.join(__dirname,'public','admin.html'))});
-app.get('/api/admin/me',(req,res)=>res.json({configured:!!process.env.ADMIN_PASSWORD,loggedIn:!!process.env.ADMIN_PASSWORD&&adminOk(req),ffmpeg:HAS_FFMPEG,bot:!!BOT_TOKEN,botUsers:readBotUsers().length,webapp:webAppUrl()}));
+app.get('/api/admin/me',async(req,res)=>{await ensureStateLoaded();res.json({configured:!!process.env.ADMIN_PASSWORD,loggedIn:!!process.env.ADMIN_PASSWORD&&adminOk(req),ffmpeg:HAS_FFMPEG,bot:!!BOT_TOKEN,botUsers:readBotUsers().length,webapp:webAppUrl()})});
 app.post('/api/admin/login',express.json({limit:'2kb'}),(req,res)=>{
  if(!process.env.ADMIN_PASSWORD)return res.status(503).json({error:'Add ADMIN_PASSWORD to .env and restart the server.'});
  const ip=req.ip||'x',now=Date.now(),f=LOGIN_FAILS.get(ip)||{n:0,t:0};
@@ -216,10 +216,10 @@ app.get('/api/overrides',(req,res)=>{const thumbs={};for(const id of [...LEGACY_
 const known=id=>/^[\w-]{10,}$/.test(id)&&(LEGACY_IDS.has(id)||read().some(v=>v.id===id));
 app.put('/api/admin/videos/:id',requireAdmin,express.json({limit:'10kb'}),async(req,res)=>{await ensureStateLoaded();
  const id=req.params.id,b=req.body||{};const all=read();const v=all.find(x=>x.id===id);
- if(v){if(typeof b.title==='string'&&b.title.trim())v.title=b.title.trim().slice(0,150);if(typeof b.description==='string')v.description=b.description.slice(0,300);write(all);return res.json(v)}
+ if(v){if(typeof b.title==='string'&&b.title.trim())v.title=b.title.trim().slice(0,150);if(typeof b.description==='string')v.description=b.description.slice(0,300);if(b.category==='hentai'||b.category==='main')v.category=b.category;write(all);return res.json(v)}
  if(LEGACY_IDS.has(id)){const o=readOvr(),e=o[id]||{};
   if(typeof b.title==='string'){if(b.title.trim())e.title=b.title.trim().slice(0,150);else delete e.title}
-  if(typeof b.description==='string')e.description=b.description.slice(0,300);
+  if(typeof b.description==='string')e.description=b.description.slice(0,300);if(b.category==='hentai'||b.category==='main')e.category=b.category;
   if(typeof b.hidden==='boolean')e.hidden=b.hidden;
   o[id]=e;writeOvr(o);return res.json(e)}
  res.status(404).json({error:'Video not found'})});
@@ -295,9 +295,10 @@ async function broadcastToBotUsers(text){
  if(dead.size){fs.writeFileSync(BOT_USERS,JSON.stringify(users.filter(u=>!dead.has(u.id)),null,2));scheduleSave()}
  return{sent,failed,total:users.length}}
 function notifyNewVideo(item){
- broadcastToBotUsers(`🎬 New Video Uploaded!\n\nHey everyone! A new video is now live. 🔥\n\nTap the button below to watch it now. 👇`).catch(e=>console.error('New video broadcast failed',e.message))}
+ broadcastToBotUsers(`🎬 New video uploaded!\n\n${item.title}\n\nTap the button below to watch.`).catch(e=>console.error('New video broadcast failed',e.message))}
 async function handleUpdate(up){
  const m=up.message;if(!m||!m.from||!m.chat||m.chat.type!=='private')return;
+ await ensureStateLoaded();
  const users=readBotUsers();
  if(!users.some(x=>x.id===m.from.id)){users.push({id:m.from.id,name:[m.from.first_name,m.from.last_name].filter(Boolean).join(' '),username:m.from.username||'',joined:new Date().toISOString()});fs.writeFileSync(BOT_USERS,JSON.stringify(users,null,2));scheduleSave()}
  const kb=openKeyboard();
@@ -319,4 +320,3 @@ async function startBot(){
   catch(e){console.error('Telegram polling error:',e.message);await new Promise(r=>setTimeout(r,e.code===409?30000:5000))}}}
 startBot();
 app.listen(PORT,'0.0.0.0',()=>console.log(`StreamHub running on http://localhost:${PORT}`));
-
