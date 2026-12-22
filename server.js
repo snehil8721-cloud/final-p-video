@@ -296,6 +296,7 @@ async function broadcastToBotUsers(text){
  return{sent,failed,total:users.length}}
 function notifyNewVideo(item){
  broadcastToBotUsers(`🎬 New Video Uploaded!\n\nHey everyone! A new video is now live. 🔥\n\nTap the button below to watch it now. 👇`).catch(e=>console.error('New video broadcast failed',e.message))}
+async function handleUpdate(up){
  const m=up.message;if(!m||!m.from||!m.chat||m.chat.type!=='private')return;
  await ensureStateLoaded();
  const users=readBotUsers();
