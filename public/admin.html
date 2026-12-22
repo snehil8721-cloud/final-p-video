@@ -72,6 +72,7 @@ progress{width:100%;height:10px;margin-top:8px;display:none}
     <textarea id="bcText" class="field" rows="3" placeholder="Send message"></textarea>
     <button id="bcBtn" class="primary">Send</button>
     <div id="bcMsg" class="msg"></div>
+    <div id="bcList"></div>
   </section>
 
   <section class="card">
@@ -100,7 +101,7 @@ async function start(){
   try{me=await api('/api/admin/me')}catch(e){me={}}
   if(!me.configured){$('#loginBox').hidden=false;$('#pw').hidden=true;$('#loginBtn').hidden=true;$('#loginNote').innerHTML='Admin is not set up yet.<br>Add a line <b>ADMIN_PASSWORD=your-password</b> to the <b>.env</b> file, then restart the server and reload this page.';return}
   if(!me.loggedIn)return showLogin();
-  $('#loginBox').hidden=true;$('#app').hidden=false;$('#logout').hidden=false;$('#botInfo').textContent=me.bot?`Telegram bot on · ${me.botUsers} users`:'Telegram bot off';loadAll()}
+  $('#loginBox').hidden=true;$('#app').hidden=false;$('#logout').hidden=false;$('#botInfo').textContent=me.bot?`Telegram bot on · ${me.botUsers} users`:'Telegram bot off';loadAll();loadBroadcasts()}
 $('#loginBtn').onclick=async()=>{try{await api('/api/admin/login',{method:'POST',body:{password:$('#pw').value}});$('#pw').value='';say($('#loginMsg'),'');start()}catch(e){say($('#loginMsg'),e.message,'bad')}};
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#loginBtn').click()};
 $('#logout').onclick=async()=>{await api('/api/admin/logout',{method:'POST'}).catch(()=>{});location.reload()};
@@ -224,8 +225,21 @@ $('#bcBtn').onclick=async()=>{
   btn.disabled=true;say(msg,'Bhej raha hoon...');
   try{const r=await api('/api/admin/broadcast',{method:'POST',body:{text}});
     say(msg,`Bhej diya — ${r.sent}/${r.total} logo ko gaya${r.failed?`, ${r.failed} ko nahi gaya (bot block kiya hoga)`:''}.`,'ok');
-    $('#bcText').value='';
+    $('#bcText').value='';loadBroadcasts();
   }catch(err){say(msg,err.message==='Error 404'?'Server par nayi server.js abhi deploy nahi hui hai — GitHub me server.js badal kar Render deploy hone do, phir bhejo.':(err.message||'Message nahi gaya'),'bad')}finally{btn.disabled=false}};
+
+async function loadBroadcasts(){
+  const box=$('#bcList');if(!box)return;
+  try{const list=await api('/api/admin/broadcasts');
+    box.innerHTML=list.length?('<p class="note" style="margin-top:14px">Bheje hue bot message — Delete dabane se users ki taraf se bhi delete ho jayega (48 ghante ke andar wale).</p>'+list.map(b=>`<div class="row" style="margin-top:8px"><div class="meta"><div class="title">${esc(b.text.split('\n')[0])}</div><div class="sub">${new Date(b.at).toLocaleString()} · ${b.count} users${b.deleted?' · Deleted':''}</div></div>${b.deleted?'':`<button class="danger" onclick="deleteBroadcast('${b.id}',this)">Delete</button>`}</div>`).join('')):'';
+  }catch(e){box.innerHTML=''}}
+async function deleteBroadcast(id,btn){
+  if(!confirm('Ye message sab users ki taraf se delete ho jayega. Karun?'))return;
+  btn.disabled=true;btn.textContent='Deleting...';
+  try{const r=await api(`/api/admin/broadcasts/${id}/delete`,{method:'POST',body:{}});
+    say($('#bcMsg'),`Delete ho gaya — ${r.deleted} users ki taraf se hat gaya${r.failed?`, ${r.failed} nahi hata (48 ghante se purana hoga)`:''}.`,'ok');
+  }catch(err){say($('#bcMsg'),err.message||'Delete nahi hua','bad')}
+  loadBroadcasts()}
 
 start();
 </script>
