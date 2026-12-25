@@ -184,12 +184,7 @@ body{background:radial-gradient(1200px 500px at 50% -200px,#2a0a12 0%,#0f0f0f 55
 .catmenu button{display:inline-block;text-align:center;background:none;border:0;color:#fff;padding:10px 14px;border-radius:8px;cursor:pointer;font-size:14px}
 .catmenu button:hover{background:#ffffff1a}
 .chips{overflow:visible;flex-wrap:wrap}
-.photoview{position:fixed;inset:0;z-index:50;background:#000e;display:flex;align-items:center;justify-content:center}
-.photoview img{max-width:92vw;max-height:96vh;border-radius:10px;cursor:zoom-out}
-.photonav{position:absolute;top:50%;transform:translateY(-50%);z-index:51;width:48px;height:48px;border-radius:50%;border:1px solid #ffffff33;background:#000a;color:#fff;font-size:26px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.photonav:hover{background:#ff1744}
-.photonav.prev{left:14px}.photonav.next{right:14px}
-.photoclose{position:absolute;top:14px;right:14px;z-index:51;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff33;background:#000a;color:#fff;font-size:20px;cursor:pointer}
+.photoview{position:fixed;inset:0;z-index:50;background:#000e;display:flex;align-items:center;justify-content:center;cursor:zoom-out}.photoview img{max-width:96vw;max-height:96vh;border-radius:10px}
 </style></head>
 <body>
 <header class="top"><div class="logo" onclick="goHome()" style="cursor:pointer">Stream<b>Hub</b></div><input id="search" class="search" placeholder="Search videos..."></header>
@@ -257,14 +252,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElemen
 function openUpload(){document.getElementById('uploadModal').style.display='flex'}function closeUpload(){document.getElementById('uploadModal').style.display='none'}
 function filterAll(){currentCategory='main';render(videos.filter(v=>v.kind!=='photo'))}
 function filterNSW(){currentCategory='nsw';render(videos.filter(v=>v.kind==='photo'))}
-let photoIndex=0;
-function openPhoto(i){photoIndex=i;showPhoto()}
-function showPhoto(){const all=window.current;const v=all[photoIndex];if(!v)return;
- let o=document.getElementById('photoView');if(!o){o=document.createElement('div');o.id='photoView';o.className='photoview';document.body.appendChild(o)}
- o.innerHTML=`<button class="photoclose" onclick="document.getElementById('photoView').remove()" aria-label="Close">✕</button><button class="photonav prev" onclick="stepPhoto(-1)" aria-label="Previous">‹</button><img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(v.id)}&sz=w1600" alt="" onclick="document.getElementById('photoView').remove()"><button class="photonav next" onclick="stepPhoto(1)" aria-label="Next">›</button>`;
- let tx=null;o.ontouchstart=e=>{tx=e.touches[0].clientX};o.ontouchend=e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(dx>50)stepPhoto(-1);else if(dx<-50)stepPhoto(1)}}
-function stepPhoto(d){const all=window.current;let n=photoIndex+d;while(n>=0&&n<all.length&&all[n].kind!=='photo')n+=d;if(n<0||n>=all.length)return;photoIndex=n;showPhoto()}
-document.addEventListener('keydown',e=>{if(!document.getElementById('photoView'))return;if(e.key==='ArrowLeft')stepPhoto(-1);else if(e.key==='ArrowRight')stepPhoto(1);else if(e.key==='Escape')document.getElementById('photoView').remove()});
+function openPhoto(i){const v=window.current[i];if(!v)return;let o=document.getElementById('photoView');if(!o){o=document.createElement('div');o.id='photoView';o.className='photoview';o.onclick=()=>o.remove();document.body.appendChild(o)}o.innerHTML=`<img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(v.id)}&sz=w1600" alt="">`}function esc(s=''){return s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 async function load(){try{const r=await fetch('/api/videos');if(!r.ok)throw new Error('Could not load videos');const x=await r.json();let counts={};let legacyCountsAvailable=true;try{const vr=await fetch('/api/views');if(!vr.ok)throw new Error('Could not load view counts');counts=await vr.json()}catch(e){legacyCountsAvailable=false;console.error(e)}let ov={overrides:{},thumbs:{}};try{const orr=await fetch('/api/overrides');if(orr.ok)ov=await orr.json()}catch(e){console.error(e)}videos=[...x,...legacy].filter(v=>!(ov.overrides[v.id]&&ov.overrides[v.id].hidden)).map(v=>{const o=ov.overrides[v.id]||{};const tv=ov.thumbs[v.id];return{...v,category:o.category||v.category||'main',title:o.title||v.title,thumbnail:tv?`/thumbs/${v.id}.jpg?v=${tv}`:v.thumbnail,views:counts[v.id]??v.views??0,viewCountAvailable:!v.legacy||legacyCountsAvailable}});filterAll()}catch(e){console.error('Could not load videos',e);videos=legacy.map(v=>({...v,category:'main',viewCountAvailable:false}));filterAll()}}
 document.getElementById('search').oninput=e=>{let q=e.target.value.toLowerCase();render(videos.filter(v=>((currentCategory==='nsw')===(v.kind==='photo'))&&v.title.toLowerCase().includes(q)))};
 // Old upload path (browser -> server -> Drive). Kept as a fallback.
