@@ -25,8 +25,9 @@ let stateFileId=null,stateLoaded=false,stateLoadPromise=null,saveTimer=null,savi
 async function findStateFile(){
  const folder=process.env.GOOGLE_DRIVE_FOLDER_ID;
  const q=folder?`name='streamhub-state.json' and '${folder}' in parents and trashed=false`:`name='streamhub-state.json' and trashed=false`;
- const l=await drive().files.list({q,fields:'files(id)',pageSize:1,supportsAllDrives:true,includeItemsFromAllDrives:true});
- return l.data.files?.[0]?.id||null}
+ const l=await drive().files.list({q,fields:'files(id,size,modifiedTime)',pageSize:20,supportsAllDrives:true,includeItemsFromAllDrives:true});
+ const files=(l.data.files||[]).sort((a,b)=>(Number(b.size)||0)-(Number(a.size)||0));
+ return files[0]?.id||null}
 async function ensureStateLoaded(){
  if(stateLoaded||!process.env.GOOGLE_REFRESH_TOKEN)return;
  if(stateLoadPromise)return stateLoadPromise;
@@ -36,8 +37,8 @@ async function ensureStateLoaded(){
    if(stateFileId){
     const r=await drive().files.get({fileId:stateFileId,alt:'media',supportsAllDrives:true},{responseType:'text'});
     const st=typeof r.data==='string'?JSON.parse(r.data):r.data;
-    if(Array.isArray(st.videos))fs.writeFileSync(DATA,JSON.stringify(st.videos,null,2));
-    if(st.views&&typeof st.views==='object')fs.writeFileSync(VIEWS,JSON.stringify(st.views,null,2));
+    if(Array.isArray(st.videos)){const merged=[...st.videos];for(const v of read())if(!merged.some(x=>x.id===v.id))merged.push(v);fs.writeFileSync(DATA,JSON.stringify(merged,null,2))}
+    if(st.views&&typeof st.views==='object'){const merged={...readViews()};for(const[k,v]of Object.entries(st.views))merged[k]=Math.max(merged[k]||0,v||0);fs.writeFileSync(VIEWS,JSON.stringify(merged,null,2))}
     if(st.overrides&&typeof st.overrides==='object')fs.writeFileSync(OVR,JSON.stringify(st.overrides,null,2));
     if(Array.isArray(st.botUsers)){const merged=[...st.botUsers];for(const u of readBotUsers())if(!merged.some(x=>x.id===u.id))merged.push(u);fs.writeFileSync(BOT_USERS,JSON.stringify(merged,null,2))}
     if(Array.isArray(st.broadcasts))fs.writeFileSync(BROADCASTS,JSON.stringify(st.broadcasts,null,2));
@@ -53,7 +54,9 @@ function scheduleSave(){
  if(!process.env.GOOGLE_REFRESH_TOKEN||!stateLoaded)return;
  saveDirty=true;clearTimeout(saveTimer);saveTimer=setTimeout(saveStateToDrive,2500)}
 async function saveStateToDrive(){
- if(saving)return;saving=true;saveDirty=false;
+ if(saving)return;
+ if(!read().length&&stateFileId){console.error('Refusing to save empty video list over saved state');return}
+ saving=true;saveDirty=false;
  try{
   const body=JSON.stringify({videos:read(),views:readViews(),overrides:readOvr(),botUsers:readBotUsers(),broadcasts:readBroadcasts(),photoNotifyCount:readPhotoCount(),savedAt:new Date().toISOString()});
   const media={mimeType:'application/json',body:require('stream').Readable.from([body])};
@@ -80,11 +83,16 @@ async function recoverUploads(force){
   try{
    const folder=process.env.GOOGLE_DRIVE_FOLDER_ID;
    const q=folder?`'${folder}' in parents and trashed=false and mimeType contains 'video/'`:`appProperties has { key='sh' } and trashed=false`;
-   const l=await drive().files.list({q,fields:'files(id,name,createdTime)',pageSize:100,orderBy:'createdTime desc',supportsAllDrives:true,includeItemsFromAllDrives:true});
+   const l=await drive().files.list({q,fields:'files(id,name,createdTime,mimeType)',pageSize:1000,orderBy:'createdTime desc',supportsAllDrives:true,includeItemsFromAllDrives:true});
    const all=read();let changed=false;
    for(const f of (l.data.files||[]).reverse()){
     if(!all.some(v=>v.id===f.id)){all.unshift({id:f.id,title:String(f.name||'Video').slice(0,150),description:'',url:`https://drive.google.com/file/d/${f.id}/preview`,thumbnail:`https://drive.google.com/thumbnail?id=${f.id}&sz=w640`,views:0,createdAt:f.createdTime||new Date().toISOString()});changed=true}
    }
+   try{const pf=await ppPhotoFolder();
+    const pl=await drive().files.list({q:`'${pf}' in parents and trashed=false and mimeType contains 'image/'`,fields:'files(id,name,createdTime)',pageSize:1000,orderBy:'createdTime desc',supportsAllDrives:true,includeItemsFromAllDrives:true});
+    for(const f of (pl.data.files||[]).reverse()){
+     if(!all.some(v=>v.id===f.id)){all.unshift({id:f.id,title:String(f.name||'Photo').slice(0,150),category:'nsw',kind:'photo',description:'',url:`https://drive.google.com/file/d/${f.id}/preview`,thumbnail:`https://drive.google.com/thumbnail?id=${f.id}&sz=w640`,views:0,createdAt:f.createdTime||new Date().toISOString()});changed=true}
+    }}catch(e){console.error('Could not recover photos',e.message)}
    if(changed){write(all);console.log('Recovered uploaded videos from Drive:',all.length)}
   }catch(e){console.error('Could not recover uploads from Drive',e.response?.data||e.message)}
  })();
