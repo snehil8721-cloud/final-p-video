@@ -12,7 +12,9 @@ const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:2*1024*1024
 function read(){return JSON.parse(fs.readFileSync(DATA,'utf8'))}function write(x){fs.writeFileSync(DATA,JSON.stringify(x,null,2));scheduleSave()}
 function readViews(){return fs.existsSync(VIEWS)?JSON.parse(fs.readFileSync(VIEWS,'utf8')):{}}function writeViews(x){fs.writeFileSync(VIEWS,JSON.stringify(x,null,2));scheduleSave()}
 function videoList(){const views=readViews();return read().map(v=>({...v,views:views[v.id]??v.views??0,thumbnail:thumbVer(v.id)?`/thumbs/${v.id}.jpg?v=${thumbVer(v.id)}`:(v.thumbnail||`https://drive.google.com/thumbnail?id=${v.id}&sz=w640`)}))}
-function oauth(){return new google.auth.OAuth2(process.env.GOOGLE_CLIENT_ID,process.env.GOOGLE_CLIENT_SECRET,process.env.GOOGLE_REDIRECT_URI)}
+function oauth(){let r=process.env.GOOGLE_REDIRECT_URI||'';
+ if(process.env.RENDER_EXTERNAL_URL&&(!r||r.includes('localhost')))r=process.env.RENDER_EXTERNAL_URL.replace(/\/$/,'')+'/oauth2/callback';
+ return new google.auth.OAuth2(process.env.GOOGLE_CLIENT_ID,process.env.GOOGLE_CLIENT_SECRET,r)}
 function drive(){const o=oauth();o.setCredentials({refresh_token:process.env.GOOGLE_REFRESH_TOKEN});return google.drive({version:'v3',auth:o})}
 
 
