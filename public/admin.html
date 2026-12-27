@@ -1,392 +1,647 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script async src="https://telegram.org/js/telegram-web-app.js"></script>
-<title>StreamHub</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>StreamHub Admin</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0f0f0f;color:#fff;font-family:Arial,Helvetica,sans-serif}.top{position:sticky;top:0;z-index:5;background:#111;border-bottom:1px solid #252525;padding:12px 4%;display:flex;gap:14px;align-items:center}.logo{font-size:22px;font-weight:700}.logo b{color:#ff1744}.search{flex:1;max-width:650px;background:#222;border:1px solid #333;border-radius:24px;padding:11px 16px;color:#fff;outline:0}.upload{background:#fff;color:#111;border:0;border-radius:20px;padding:10px 16px;font-weight:700;cursor:pointer}.wrap{max-width:1250px;margin:auto;padding:22px 4%}.chips{display:flex;gap:10px;overflow:auto;padding-bottom:15px}.chip{background:#272727;border:0;color:#fff;padding:9px 16px;border-radius:18px;white-space:nowrap}.feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:25px 18px}.card{cursor:pointer}.thumb{aspect-ratio:16/9;background:#222;border-radius:10px;overflow:hidden;position:relative}.thumb img{width:100%;height:100%;object-fit:cover}.play{position:absolute;inset:auto 10px 10px auto;background:#000c;padding:7px 10px;border-radius:7px}.title{font-size:16px;font-weight:600;margin:10px 3px 5px}.meta{font-size:13px;color:#aaa;margin:0 3px}.empty{text-align:center;color:#aaa;padding:50px}.box{background:#181818;border:1px solid #333;border-radius:14px;width:min(720px,100%);padding:20px}.close{float:right;background:none;border:0;color:#fff;font-size:24px;cursor:pointer}.row{display:flex;gap:10px;flex-wrap:wrap}.field{width:100%;padding:12px;background:#222;border:1px solid #444;border-radius:8px;color:#fff;margin:7px 0}.submit{background:#ff1744;color:#fff;border:0;border-radius:8px;padding:12px 18px;font-weight:700;cursor:pointer}.note{color:#aaa;font-size:13px;line-height:1.5}.watch-view[hidden]{display:none}.watch-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px}.back-btn{border:0;background:#272727;color:#fff;border-radius:20px;padding:9px 15px;margin-bottom:14px;cursor:pointer}.player{display:block;width:100%;aspect-ratio:16/9;max-height:75vh;background:#000;border-radius:12px;object-fit:contain}.watch-title{font-size:22px;margin:14px 0 8px}.watch-meta{color:#aaa;font-size:14px}.related-heading{font-size:18px;margin:0 0 12px}.related-card{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;margin-bottom:14px;cursor:pointer}.related-card .thumb{border-radius:7px}.related-card .title{font-size:14px;margin:0 0 5px}.related-card .meta{font-size:12px}.player-error{display:none;color:#ff8a8a;margin:10px 0}.modal{display:none;position:fixed;inset:0;background:#000d;z-index:20;align-items:center;justify-content:center;padding:20px}
-@media(max-width:760px){.top{padding:10px 12px;gap:9px}.logo{font-size:19px}.search{min-width:0;padding:10px 12px}.upload{padding:9px 11px;white-space:nowrap}.wrap{padding:16px 12px}.feed{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 10px}.thumb{border-radius:8px}.title{font-size:14px}.meta{font-size:12px;line-height:1.4}.watch-grid{grid-template-columns:1fr;gap:24px}.player{width:calc(100% + 24px);max-width:none;margin-left:-12px;border-radius:0;max-height:65vh}.watch-title{font-size:19px}.related-card{grid-template-columns:135px minmax(0,1fr)}}
-/* Keep the watch player centered and 16:9 on desktop and phones. */
-/* Desktop: two-column layout (player + sidebar). Mobile: stacked.
-   Avoid overriding .watch-grid earlier; define sensible sizes and responsive rules here. */
-.watch-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px}
-.watch-grid > .watch-main {width:100%}
-.watch-grid > aside {width:340px}
-.player{width:100%;height:auto;aspect-ratio:16/9;max-height:75vh}
-@media(max-width:760px){
-  .watch-grid{grid-template-columns:1fr;gap:16px}
-  .watch-grid > aside{width:100%;margin-top:8px}
-  .player{max-height:65vh;border-radius:8px}
+:root{
+  --bg:#0f0f0f;--panel:#181818;--line:#252525;--line2:#2e2e2e;
+  --text:#fff;--muted:#aaa;--red:#ff1744;--orange:#ff6a00;
 }
-@media(max-width:760px){.watch-grid>div:first-child,.watch-grid>aside{width:100%}.player{width:100%;margin:0;border-radius:8px}.wrap:has(#watchView:not([hidden])){padding:12px}.watch-grid>aside{margin-top:24px}}
-.watch-view{position:fixed;inset:0;z-index:30;align-items:center;justify-content:center;padding:24px}
-.watch-view:not([hidden]){display:flex}
-.watch-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.82)}
-.watch-dialog{position:relative;z-index:1;width:min(960px,100%,calc((100dvh - 190px)*16/9));max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);overflow:auto;background:#181818;border:1px solid #333;border-radius:14px;padding:20px;box-shadow:0 20px 70px #000b}
-.drive-preview{display:none;width:100%;aspect-ratio:16/9;border:0;border-radius:9px;background:#000}
-.watch-dialog.drive-preview-active .player{display:none}
-.watch-dialog.drive-preview-active .drive-preview{display:block}
-.watch-close{position:absolute;right:10px;top:8px;z-index:2;width:40px;height:40px;border:0;border-radius:50%;background:#333;color:#fff;font-size:26px;cursor:pointer}
-.watch-dialog .back-btn{margin:0 48px 12px 0}
-.watch-dialog .player{width:100%;height:auto;aspect-ratio:16/9;background:#000;border-radius:9px;object-fit:contain}
-body:has(#watchView:not([hidden])){overflow:hidden}
-@media(max-width:760px){.watch-view{padding:12px}.watch-dialog{width:min(100%,calc((100dvh - 170px)*16/9));padding:14px;border-radius:12px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}.watch-dialog .player{width:100%;height:auto;aspect-ratio:16/9;border-radius:7px}.watch-title{font-size:18px}}
-
-/* YouTube-style player (custom controls, no download button) */
-.watch-dialog.drive-preview-active .ytp{display:none}
-.ytp{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:9px;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline:0;font-family:Arial,Helvetica,sans-serif}
-.watch-dialog .ytp .player{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;object-fit:contain;max-height:none;pointer-events:auto}
-.ytp:fullscreen{border-radius:0;aspect-ratio:auto;width:100%;height:100%}
-.ytp svg{width:24px;height:24px;fill:#fff;display:block}
-.ytp button{background:none;border:0;padding:6px;cursor:pointer;display:flex;align-items:center;border-radius:6px}
-.ytp button:hover{background:#ffffff22}
-.ytp-big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:68px;height:68px;border-radius:50%!important;background:#000a!important;justify-content:center;z-index:2}
-.ytp-big svg{width:38px;height:38px}
-.ytp:not(.ytp-paused) .ytp-big,.ytp.ytp-loading .ytp-big{display:none}
-.ytp-spinner{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border:4px solid #fff4;border-top-color:#fff;border-radius:50%;animation:ytspin .8s linear infinite;display:none;z-index:2}
-.ytp.ytp-loading .ytp-spinner{display:block}
-@keyframes ytspin{to{transform:rotate(360deg)}}
-.ytp-flash{position:absolute;top:50%;transform:translateY(-50%);background:#0009;color:#fff;padding:14px 18px;border-radius:30px;font-size:15px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:2}
-.ytp-flash.show{opacity:1}
-.ytp-bar{position:absolute;left:0;right:0;bottom:0;padding:34px 10px 6px;background:linear-gradient(transparent,#000c);z-index:3;transition:opacity .25s}
-.ytp.ytp-idle:not(.ytp-paused) .ytp-bar{opacity:0;pointer-events:none}
-.ytp.ytp-idle:not(.ytp-paused){cursor:none}
-.ytp-progress{position:relative;height:16px;cursor:pointer;touch-action:none;margin:0 4px}
-.ytp-progress::before{content:"";position:absolute;left:0;right:0;top:7px;height:3px;background:#ffffff40;border-radius:2px;transition:height .1s,top .1s}
-.ytp-progress:hover::before,.ytp-progress.drag::before{top:6px;height:5px}
-.ytp-buf,.ytp-played{position:absolute;left:0;top:7px;height:3px;border-radius:2px;width:0;transition:height .1s,top .1s}
-.ytp-progress:hover .ytp-buf,.ytp-progress:hover .ytp-played,.ytp-progress.drag .ytp-buf,.ytp-progress.drag .ytp-played{top:6px;height:5px}
-.ytp-buf{background:#ffffff66}.ytp-played{background:#f00}
-.ytp-knob{position:absolute;top:2px;left:0;width:13px;height:13px;margin-left:-6px;border-radius:50%;background:#f00;transform:scale(0);transition:transform .1s}
-.ytp-progress:hover .ytp-knob,.ytp-progress.drag .ytp-knob{transform:scale(1)}
-.ytp-row{display:flex;align-items:center;gap:4px;color:#fff;font-size:13px}
-.ytp-grow{flex:1}
-.ytp-time{margin:0 8px;white-space:nowrap}
-.ytp-vol{display:flex;align-items:center}
-.ytp-vol input{width:0;opacity:0;transition:width .2s,opacity .2s;accent-color:#fff;cursor:pointer;margin:0}
-.ytp-vol:hover input,.ytp-vol:focus-within input{width:70px;opacity:1;margin-left:4px}
-.ytp .ytp-text{color:#fff;font-size:14px;font-weight:700;min-width:42px;justify-content:center}
-.ytp-speedwrap{position:relative}
-.ytp-menu{position:absolute;right:0;bottom:44px;background:#1c1c1ce6;border-radius:10px;padding:6px 0;min-width:110px}
-.ytp-menu[hidden]{display:none}
-.ytp-menu button{width:100%;color:#fff;font-size:14px;padding:8px 18px;border-radius:0}
-.ytp-menu button.on{font-weight:700}
-.ytp-menu button.on::before{content:"✓ ";}
-@media(max-width:760px){.ytp-vol input{display:none}.ytp-time{margin:0 4px;font-size:12px}.ytp-big{width:56px;height:56px}}
-
-/* ===== Watch page (replaces the popup): player left, recommended right; stacked on phones ===== */
-.watch-view,.watch-view:not([hidden]){position:static;inset:auto;display:block;padding:0;z-index:auto}
-.watch-view[hidden]{display:none}
-.watch-backdrop,.watch-close,.watch-dialog .back-btn{display:none}
-.watch-dialog{position:static;width:100%;max-width:none;max-height:none;overflow:visible;background:none;border:0;border-radius:0;padding:0;box-shadow:none}
-body:has(#watchView:not([hidden])){overflow:auto}
-.wrap:has(#watchView:not([hidden])){max-width:1750px;padding:20px 24px}
-.wrap:has(#watchView:not([hidden])) #feed,.wrap:has(#watchView:not([hidden])) #chips{display:none}
-.watch-grid{display:grid;grid-template-columns:minmax(0,1fr) 402px;gap:24px;align-items:start}
-.watch-grid>aside{width:auto}
-.watch-dialog .ytp{max-height:calc(100dvh - 140px);border-radius:12px}
-.watch-title{font-size:20px;line-height:1.35;font-weight:700;margin:14px 0 6px}
-.watch-meta{color:#aaa;font-size:14px;margin:0 0 12px}
-.related-heading{font-size:16px;margin:0 0 12px}
-.related-card{display:grid;grid-template-columns:168px minmax(0,1fr);gap:10px;margin-bottom:12px;cursor:pointer}
-.related-card .thumb{border-radius:8px}
-.related-card .title{font-size:14px;line-height:1.35;margin:0 0 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.related-card .meta{font-size:12px;margin:0}
-@media(max-width:1100px){.watch-grid{grid-template-columns:minmax(0,1fr) 330px;gap:18px}.related-card{grid-template-columns:140px minmax(0,1fr)}}
-@media(max-width:860px){
- .wrap:has(#watchView:not([hidden])){padding:0}
- .watch-grid{grid-template-columns:minmax(0,1fr);gap:0}
- .watch-main{display:contents}
- .watch-grid>aside{width:100%;margin:0;padding:6px 12px 24px}
- .watch-dialog .ytp{position:sticky;top:57px;z-index:4;border-radius:0;max-height:none}
- .watch-title,.watch-meta,.player-error{margin-left:12px;margin-right:12px}
-  .watch-title{font-size:18px}
- .related-heading{margin-top:14px}
- .related-card{grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:18px}
- .related-card .thumb{border-radius:12px}
- .related-card .title{font-size:15px}
- .drive-preview{border-radius:0}
+*{box-sizing:border-box}
+body{
+  margin:0;color:var(--text);
+  background:radial-gradient(1200px 520px at 50% -220px,#2a0a12 0%,var(--bg) 55%) var(--bg);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent;
 }
-.watch-dialog .ytp.ytp-fake-fs{position:fixed;inset:0;top:0;width:100vw;height:100vh;height:100dvh;max-height:none;aspect-ratio:auto;border-radius:0;z-index:9999}
-.in-tg .top,.in-tg header{padding-top:max(env(safe-area-inset-top),0px)}
+a{color:#8ab4ff;text-decoration:none}
+a:hover{text-decoration:underline}
+[hidden]{display:none!important}
+button{font:inherit;font-size:14px;cursor:pointer;border-radius:9px;border:0;padding:9px 14px;background:#2b2b2b;color:#fff;transition:background .15s}
+button:hover{background:#383838}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:linear-gradient(135deg,var(--red),var(--orange));font-weight:700;padding:11px 22px;box-shadow:0 6px 18px #ff174433}
+.primary:hover{background:linear-gradient(135deg,#ff3d63,var(--orange))}
+.danger{background:#5a1620}.danger:hover{background:#7d1c2b}
 
-/* ===== Separator / overlap fixes + cleaner look ===== */
-.feed{align-items:start;gap:8px 18px}
-.card{min-width:0;display:flex;flex-direction:column;padding-bottom:18px;border-bottom:1px solid #232323}
-.thumb{flex:none}
-.thumb img{display:block;width:100%;height:100%;object-fit:cover}
-.card .title{line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-.card .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chips{border-bottom:1px solid #232323;margin-bottom:18px;padding-bottom:14px}
-.related-card{align-items:start;padding-bottom:12px;border-bottom:1px solid #232323;min-width:0}
-.related-card>div{min-width:0}
-.related-card .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top{backdrop-filter:blur(10px);background:#111111e6}
-.search:focus{border-color:#ff1744}
-.chip{cursor:pointer}
-.chip:hover{background:#3a3a3a}
-.card:hover .thumb{outline:1px solid #333}
-.play{font-size:12px;line-height:1}
-/* player polish */
-.watch-dialog .ytp{box-shadow:0 12px 40px #000a;border:1px solid #262626}
-.ytp-big{backdrop-filter:blur(4px);border:1px solid #ffffff33!important}
-.ytp-bar{padding-bottom:max(6px,env(safe-area-inset-bottom))}
-.ytp-played,.ytp-knob{background:#ff1744}
-.ytp-progress{height:20px}
-.ytp-progress::before,.ytp-buf,.ytp-played{top:9px}
-.ytp-progress:hover::before,.ytp-progress.drag::before{top:8px}
-.ytp-progress:hover .ytp-buf,.ytp-progress:hover .ytp-played,.ytp-progress.drag .ytp-buf,.ytp-progress.drag .ytp-played{top:8px}
-.ytp-knob{top:4px}
-@media(max-width:760px){.feed{gap:4px 10px}.card{padding-bottom:14px}.ytp-knob{transform:scale(1)}}
-
-/* ===== Player / columns separation fix ===== */
-.watch-grid{align-items:start}
-.watch-main{min-width:0}
-.watch-dialog .ytp{position:relative;top:auto;z-index:1;margin-bottom:0}
-.watch-title{margin-top:16px;padding-top:14px;border-top:1px solid #2a2a2a}
-.watch-meta{padding-bottom:14px;border-bottom:1px solid #2a2a2a;margin-bottom:0}
-.watch-grid>aside{border-left:1px solid #232323;padding-left:20px;min-width:0}
-.related-heading{padding-bottom:10px;border-bottom:1px solid #232323;margin-bottom:14px}
-@media(max-width:860px){
- .watch-dialog .ytp{position:relative;top:auto;z-index:1}
- .watch-title{margin-left:12px;margin-right:12px}
- .watch-meta{margin-left:12px;margin-right:12px}
- .watch-grid>aside{border-left:0;border-top:1px solid #2a2a2a;padding:16px 12px 24px;margin-top:18px}
+/* ---------- header ---------- */
+.top{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:12px 4%;background:#0f0f0fe8;backdrop-filter:blur(14px);
+  border-bottom:1px solid #ffffff14;
 }
+.logo{font-size:21px;font-weight:800;letter-spacing:.3px;white-space:nowrap}
+.logo b{background:linear-gradient(90deg,var(--red),var(--orange));-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo small{color:var(--muted);font-weight:600;font-size:13px;margin-left:8px}
+.grow{flex:1}
+.bot-pill{
+  font-size:13px;color:#ddd;background:#ffffff12;border:1px solid #ffffff1a;
+  border-radius:999px;padding:7px 14px;white-space:nowrap;
+}
+.bot-pill b{color:#fff}
+@media(max-width:700px){.top{padding:10px 12px;gap:9px}.logo{font-size:19px}.bot-pill{font-size:12px;padding:6px 11px}}
 
-/* ===== Aesthetic refresh ===== */
-body{background:radial-gradient(1200px 500px at 50% -200px,#2a0a12 0%,#0f0f0f 55%);font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
-.top{background:#0f0f0fd9;border-bottom:1px solid #ffffff14}
-.logo{letter-spacing:.3px}
-.logo b{background:linear-gradient(90deg,#ff1744,#ff6a00);-webkit-background-clip:text;background-clip:text;color:transparent}
-.search{background:#ffffff0d;border:1px solid #ffffff1f;transition:border-color .2s,background .2s}
-.search:focus{background:#ffffff14}
-.chip{background:#ffffff12;transition:background .2s,transform .15s}
-.chip:hover{background:#ffffff24;transform:translateY(-1px)}
-.card{transition:transform .18s ease}
-.card:hover{transform:translateY(-3px)}
-.thumb{border-radius:14px;box-shadow:0 8px 24px #0009}
-.card:hover .thumb{outline:1px solid #ff174466;box-shadow:0 14px 34px #000c}
-.play{background:linear-gradient(135deg,#ff1744,#ff6a00);color:#fff;font-weight:700;border-radius:999px;padding:7px 12px;box-shadow:0 6px 16px #ff174455}
-.card .title{font-size:15px}
-.card .meta{color:#9a9a9a}
-.watch-title{letter-spacing:.2px}
-.related-card{border-radius:12px;padding:8px 8px 12px;transition:background .2s}
-.related-card:hover{background:#ffffff0a}
-.watch-dialog .ytp{border-radius:16px}
+/* ---------- layout / cards ---------- */
+.wrap{max-width:1060px;margin:auto;padding:22px 4% 60px}
+@media(max-width:700px){.wrap{padding:16px 12px 48px}}
+.card{
+  background:linear-gradient(180deg,#1b1b1b,#161616);
+  border:1px solid var(--line2);border-radius:18px;
+  padding:20px;margin-bottom:20px;box-shadow:0 10px 30px #0006;
+}
+h2{margin:0 0 14px;font-size:18px;display:flex;align-items:center;gap:10px}
+h2::before{content:'';width:4px;height:20px;border-radius:2px;background:linear-gradient(180deg,var(--red),var(--orange));flex:none}
+h2 .note{font-weight:400}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.stat{background:linear-gradient(180deg,#1b1b1b,#161616);border:1px solid var(--line2);border-radius:16px;padding:16px;text-align:center}
+.stat .num{font-size:26px;font-weight:800;line-height:1.1}
+.stat .num.red{background:linear-gradient(90deg,var(--red),var(--orange));-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat .lbl{font-size:12px;color:var(--muted);margin-top:4px}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.grid2 .card{margin-bottom:20px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr;gap:0}}
+
+/* ---------- fields ---------- */
+.field{
+  width:100%;padding:12px;margin:6px 0;color:#fff;font-size:14px;
+  background:#202020;border:1px solid #3a3a3a;border-radius:10px;outline:0;
+}
+.field:focus{border-color:var(--red)}
+input[type=file].field{border-style:dashed;color:#bbb}
+textarea.field{resize:vertical;font-family:inherit}
+.line{display:flex;gap:8px;align-items:center}
+.line .field{margin:6px 0}
+.line button{white-space:nowrap}
+.note{color:var(--muted);font-size:13px;line-height:1.55}
+.msg{margin-top:8px;font-size:14px;min-height:20px;line-height:1.45}
+.ok{color:#7be08a}.bad{color:#ff8a8a}
+progress{width:100%;height:10px;margin-top:10px;display:none;accent-color:var(--red)}
+.login{max-width:400px;margin:12vh auto;text-align:left}
+.login .primary{width:100%;margin-top:8px}
+
+/* ---------- video rows ---------- */
+.admin-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.admin-tools .field{flex:1;min-width:180px;margin:0}
+.admin-tools select.field{flex:0 1 210px}
+.row{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid #2a2a2a}
+.row:first-of-type{border-top:0}
+.tb{aspect-ratio:16/9;background:#222;border-radius:10px;overflow:hidden;position:relative;border:1px solid #ffffff10}
+.tb img{width:100%;height:100%;object-fit:cover;display:block}
+.tb span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#777;font-size:12px;text-align:center;padding:8px}
+.badges{font-size:12px;color:var(--muted);margin-bottom:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.badge{display:inline-block;background:#2b2b2b;border-radius:999px;padding:3px 9px}
+.badge.old{background:#2a3350}.badge.hid{background:#5a4a16}.badge.viral{background:#5a1620}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.actions input[type=number]{width:70px;padding:8px;background:#222;border:1px solid #444;border-radius:8px;color:#fff}
+.row.hidden-row .tb,.row.hidden-row .field{opacity:.55}
+.empty{color:var(--muted);text-align:center;padding:30px}
+@media(max-width:700px){.row{grid-template-columns:1fr}.tb{max-width:340px}}
+
+/* ---------- photos / broadcasts ---------- */
+.photogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.photocard{background:#202020;border:1px solid #333;border-radius:12px;overflow:hidden}
+.photocard img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#222}
+.photocard .pact{padding:10px}
+.photocard button{width:100%}
+.bc-row{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid #2a2a2a}
+.bc-row .meta{flex:1;min-width:0}
+.bc-row .title{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-row .sub{font-size:12px;color:var(--muted);margin-top:3px}
 ::-webkit-scrollbar{width:10px;height:8px}
 ::-webkit-scrollbar-thumb{background:#333;border-radius:8px}
 ::-webkit-scrollbar-track{background:transparent}
-
-.catwrap{position:relative;display:inline-block}
-.catmenu{position:absolute;left:0;top:calc(100% + 8px);z-index:10;background:#1c1c1c;border:1px solid #333;border-radius:12px;padding:6px;box-shadow:0 16px 40px #000c;display:flex;flex-direction:row;gap:4px;white-space:nowrap}
-.catmenu[hidden]{display:none}
-.catmenu button{display:inline-block;text-align:center;background:none;border:0;color:#fff;padding:10px 14px;border-radius:8px;cursor:pointer;font-size:14px}
-.catmenu button:hover{background:#ffffff1a}
-.chips{overflow:visible;flex-wrap:wrap}
-.photoview{position:fixed;inset:0;z-index:50;background:#000e;display:flex;align-items:center;justify-content:center;cursor:zoom-out}.photoview img{max-width:96vw;max-height:96vh;border-radius:10px}
-</style></head>
+</style>
+</head>
 <body>
-<header class="top"><div class="logo" onclick="goHome()" style="cursor:pointer">Stream<b>Hub</b></div><input id="search" class="search" placeholder="Search videos..."></header>
-<main class="wrap"><div id="chips" class="chips"><button class="chip" onclick="filterAll()">All</button><button class="chip" onclick="filterViral()">Viral</button><button class="chip" onclick="filterNSW()">NSFW-Photo</button></div><section id="feed" class="feed"></section><section id="watchView" class="watch-view" hidden><div class="watch-backdrop" onclick="closePlayer()"></div><div class="watch-dialog" role="dialog" aria-modal="true" aria-labelledby="playerTitle">
-    <button class="watch-close" aria-label="Close video" onclick="closePlayer()">×</button>
-    <button class="back-btn" onclick="closePlayer()">← Back to videos</button>
-    <div class="watch-grid">
-      <div class="watch-main">
-        <div class="ytp ytp-paused" id="ytp" tabindex="0">
-          <video id="player" class="player" controlsList="nodownload noremoteplayback" disablePictureInPicture playsinline preload="metadata" draggable="false"></video>
-          <div class="ytp-spinner" id="ytpSpinner"></div>
-          <button class="ytp-big" id="ytpBig" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
-          <div class="ytp-flash" id="ytpFlash"></div>
-          <div class="ytp-bar" id="ytpBar">
-            <div class="ytp-progress" id="ytpProgress"><div class="ytp-buf" id="ytpBuf"></div><div class="ytp-played" id="ytpPlayed"></div><div class="ytp-knob" id="ytpKnob"></div></div>
-            <div class="ytp-row">
-              <button id="ytpPlay" aria-label="Play/Pause"><svg viewBox="0 0 24 24"><path id="ytpPlayIcon" d="M8 5v14l11-7z"/></svg></button>
-              <div class="ytp-vol"><button id="ytpMute" aria-label="Mute"><svg viewBox="0 0 24 24"><path id="ytpVolIcon" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button><input id="ytpVol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume"></div>
-              <span class="ytp-time" id="ytpTime">0:00 / 0:00</span>
-              <span class="ytp-grow"></span>
-              <div class="ytp-speedwrap"><button id="ytpSpeed" class="ytp-text" aria-label="Playback speed">1x</button><div class="ytp-menu" id="ytpMenu" hidden></div></div>
-              <button id="ytpFull" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button>
-            </div>
-          </div>
-        </div>
-        <iframe id="drivePreview" class="drive-preview" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Google Drive video preview"></iframe>
-        <p id="playerError" class="player-error"></p>
-        <h1 id="playerTitle" class="watch-title"></h1>
-        <p id="playerMeta" class="watch-meta"></p>
-      </div>
-      <aside>
-        <h3 class="related-heading">Recommended</h3>
-        <div id="relatedList"></div>
-      </aside>
+<header class="top">
+  <div class="logo">Stream<b>Hub</b><small>Admin</small></div>
+  <span class="grow"></span>
+  <span id="botInfo" class="bot-pill" hidden></span>
+  <a href="/" target="_blank">View site ↗</a>
+  <button id="logout" hidden>Log out</button>
+</header>
+
+<div id="loginBox" class="wrap login" hidden>
+  <div class="card">
+    <h2>Admin login</h2>
+    <p class="note" id="loginNote">Enter your admin password.</p>
+    <input id="pw" class="field" type="password" placeholder="Password" autocomplete="current-password">
+    <button id="loginBtn" class="primary">Log in</button>
+    <div id="loginMsg" class="msg bad"></div>
+  </div>
+</div>
+
+<main id="app" class="wrap" hidden>
+  <div class="stats">
+    <div class="stat"><div class="num" id="statVideos">–</div><div class="lbl">Videos</div></div>
+    <div class="stat"><div class="num" id="statViral">–</div><div class="lbl">Viral</div></div>
+    <div class="stat"><div class="num" id="statPhotos">–</div><div class="lbl">NSFW-Photo</div></div>
+    <div class="stat"><div class="num red" id="statBot">–</div><div class="lbl">Bot users</div></div>
+  </div>
+
+  <section class="card">
+    <h2>Upload a video</h2>
+    <div class="line">
+      <input id="upTitle" class="field" placeholder="Title (e.g. Video 770)">
+      <button id="upNext" title="Fill in the next number">＋ Next #</button>
     </div>
-  </div></section></main>
-<div id="uploadModal" class="modal"><div class="box"><button class="close" onclick="closeUpload()">×</button><h2>Upload video</h2><p class="note">Your video will be uploaded to the configured Google Drive. You do not need to paste a Drive link.</p><form id="uploadForm"><input class="field" name="title" placeholder="Video title" required><input class="field" name="video" type="file" accept="video/*" required><button class="submit">Upload</button></form><p id="uploadStatus" class="note"></p></div></div>
+    <select id="upCategory" class="field">
+      <option value="main">Category: Main</option>
+      <option value="viral">Category: Viral</option>
+    </select>
+    <input id="upFile" class="field" type="file" accept="video/*" multiple>
+    <button id="upBtn" class="primary">Upload</button>
+    <progress id="upBar" max="100" value="0"></progress>
+    <div id="upMsg" class="msg"></div>
+    <p class="note">Goes straight to your Google Drive folder. Big files (300-500 MB) are fine; keep this tab open until it says done. Ek se zyada video select karoge to sab ek ke baad ek upload honge aur naam apne aap Video number se banta jayega. Har nayi video par bot se sab users ko message jayega.</p>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>NSFW-Photo</h2>
+      <input id="phFile" class="field" type="file" accept="image/*" multiple>
+      <button id="phBtn" class="primary">Upload Photos</button>
+      <progress id="phBar" value="0" max="100"></progress>
+      <div id="phMsg" class="msg"></div>
+    </section>
+
+    <section class="card">
+      <h2>Bot par message bhejo</h2>
+      <textarea id="bcText" class="field" rows="3" placeholder="Send message"></textarea>
+      <button id="bcBtn" class="primary">Send</button>
+      <div id="bcMsg" class="msg"></div>
+      <div id="bcList"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Videos <span id="count" class="note"></span></h2>
+    <div class="admin-tools">
+      <input id="adminSearch" class="field" placeholder="Search videos..." autocomplete="off">
+      <select id="adminFilter" class="field">
+        <option value="all">All videos</option>
+        <option value="main">Category: Main</option>
+        <option value="viral">Category: Viral</option>
+        <option value="hidden">Hidden from site</option>
+      </select>
+    </div>
+    <div id="list"></div>
+    <input id="imgPick" type="file" accept="image/*" hidden>
+  </section>
+
+  <section class="card">
+    <h2>NSFW-Photo <span id="photoCount" class="note"></span></h2>
+    <div id="photoList" class="photogrid"></div>
+  </section>
+</main>
+
 <script>
-let videos=[];let currentCategory='main';const feed=document.getElementById('feed');
-const legacy=[
-['Video 764','','https://drive.google.com/file/d/1L5g-m4LY3KxbB_cITGwc04HdEMLZvtfP/preview'],
-['Video 765','','https://drive.google.com/file/d/1Kaqj9y1_RkQSfbEpm9VrSbIeagRYSH4a/preview'],
-['Video 766','','https://drive.google.com/file/d/18yuCzwnZ5WZMCzQOocZgZ2J5ix9fP-0N/preview'],
-['Gun Gun Gupta','','https://drive.google.com/file/d/1QTj2KtxCGra3j6S3hBu22kEZfJX0JGXr/preview'],
-['Video 767','','https://drive.google.com/file/d/13KKHg2CNIygu8tjd4Cbr0yWZtfRl1zxP/preview'],
-['Video 768','','https://drive.google.com/file/d/1mFBGOFjUkopnodQBcule5hJ0uKHW-wCJ/preview'],
-['Video 769','','https://drive.google.com/file/d/1uMMzFIKTV_Tz2m0YzoyY_zqzsxjriQav/preview']].map(x=>{const id=x[2].match(/\/d\/([^/]+)\//)?.[1];return{id,title:x[0],url:x[2],thumbnail:id?`https://drive.google.com/thumbnail?id=${id}&sz=w640`:'',views:0,legacy:true}});
-function metaText(v){return v.viewCountAvailable===false?'':`${v.views||0} views`}
-function render(list){feed.innerHTML=list.length?list.map((v,i)=>`<article class="card" data-video-id="${esc(v.id||'')}" onclick="${v.kind==='photo'?`openPhoto(${i})`:`play(${i})`}"><div class="thumb"><img src="${esc(v.thumbnail||'')}" alt="${esc(v.title)}" loading="lazy" data-vid="${esc(v.id||'')}" onerror="thumbFallback(this)">${v.kind==='photo'?'':'<div class="play">▶</div>'}</div>${v.kind==='photo'?'':'<div class="title">'+esc(v.title)+'</div><p class="meta">'+esc(metaText(v))+'</p>'}</article>`).join(''):'<div class="empty">No videos found.</div>';window.current=list}
-// Render a compact related list in the watch sidebar. Clicking an item plays it.
-function renderRelated(list, currentId){const container=document.getElementById('relatedList');if(!container){return}const cur=list.find(v=>v.id===currentId);const related=list.filter(v=>v.id!==currentId&&v.kind!=='photo').slice(0,30);container.innerHTML=related.map((v,i)=>`<div class="related-card" data-video-id="${esc(v.id||'')}" onclick="playVideoById(this.dataset.videoId)"><div class="thumb"><img src="${esc(v.thumbnail||'')}" alt="${esc(v.title)}" loading="lazy" data-vid="${esc(v.id||'')}" onerror="thumbFallback(this)"></div><div><div class="title">${esc(v.title)}</div><div class="meta">${esc(metaText(v))}</div></div></div>`).join('')}
-
-
-function playVideoById(id){const i=videos.findIndex(v=>v.id===id);if(i>=0)play(i,videos)}
-let playbackDiagnostic=false;
-function useLegacyPreview(video,error,message){if(!video.legacy||!video.url)return false;const dialog=document.querySelector('.watch-dialog');const preview=document.getElementById('drivePreview');dialog.classList.remove('drive-preview-active');preview.removeAttribute('src');preview.title=`${video.title} — Google Drive preview`;preview.src=video.url;error.textContent=message;error.style.display='block';return true}
-async function explainPlaybackError(player,error,streamUrl,video){if(playbackDiagnostic)return;playbackDiagnostic=true;let message='Could not play this video. Check the server and Google Drive authorization.';try{if(location.protocol==='file:')throw new Error('Open StreamHub through its server URL, not as a local file, so video streaming can work.');const response=await fetch(streamUrl,{headers:{Range:'bytes=0-1'}});if(!response.ok){let detail='';if(response.headers.get('content-type')?.includes('application/json')){const body=await response.json();detail=body.error||''}message=detail||`The video server returned HTTP ${response.status}.`;if(useLegacyPreview(video,error,`${message} Opening the original Google Drive link.`))return;message+=` Restart StreamHub and try again.`}else{await response.body?.cancel();message=player.error?.code===4?'The video reached the server, but this browser cannot play its video format.':'The video stream could not be played. Check the Google Drive file and its format.'}}catch(e){message=e.message||message;console.error('Could not diagnose video playback',e);if(useLegacyPreview(video,error,'Stream unavailable. Opening the original Google Drive link.'))return}error.textContent=message;error.style.display='block'}
-async function play(i,list=window.current){const v=list[i];if(!v)return;const player=document.getElementById('player');const error=document.getElementById('playerError');const dialog=document.querySelector('.watch-dialog');const preview=document.getElementById('drivePreview');const streamUrl=`/api/videos/${encodeURIComponent(v.id)}/stream`;playbackDiagnostic=false;dialog.classList.add('drive-preview-active');document.getElementById('watchView').hidden=false;watchOpened(v);document.getElementById('playerTitle').textContent=v.title;document.getElementById('playerMeta').textContent=metaText(v);window.__currentId=v.id;error.style.display='none';player.onerror=()=>{dialog.classList.add('drive-preview-active');preview.src=`https://drive.google.com/file/d/${encodeURIComponent(v.id)}/preview`};player.src=`https://drive.google.com/uc?export=download&id=${encodeURIComponent(v.id)}`;player.load();player.play().catch(()=>{});
-      // Populate related videos in the sidebar
-      try{renderRelated(window.current || videos, v.id);}catch(e){console.error('Could not render related list',e)}
-      try{const r=await fetch(`/api/videos/${encodeURIComponent(v.id)}/view`,{method:'POST'});const x=await r.json();if(!r.ok)throw new Error(x.error||'Could not record view');v.views=x.views;v.viewCountAvailable=true;document.getElementById('playerMeta').textContent=metaText(v);const card=Array.from(document.querySelectorAll('.card')).find(el=>el.dataset.videoId===v.id);const meta=card?.querySelector('.meta');if(meta)meta.textContent=metaText(v)}catch(e){v.viewCountAvailable=false;document.getElementById('playerMeta').textContent=metaText(v);console.error('Could not record video view',e)}}
-function closePlayer(){const player=document.getElementById('player');player.pause();player.removeAttribute('src');player.load();document.getElementById('drivePreview').removeAttribute('src');document.querySelector('.watch-dialog').classList.remove('drive-preview-active');document.getElementById('watchView').hidden=true;watchClosed()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('watchView').hidden)closePlayer()});
-function openUpload(){document.getElementById('uploadModal').style.display='flex'}function closeUpload(){document.getElementById('uploadModal').style.display='none'}
+const $=s=>document.querySelector(s);
+const esc=(s='')=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const VIRAL_TITLES=['gun gun gupta','shubha shree','shubha shree part 2'];
-function isViral(v){return v.kind!=='photo'&&(v.category==='viral'||VIRAL_TITLES.includes(String(v.title||'').trim().toLowerCase()))}
-function filterAll(){currentCategory='main';render(videos.filter(v=>v.kind!=='photo'&&!isViral(v)))}
-function filterViral(){currentCategory='viral';render(videos.filter(isViral))}
-function filterNSW(){currentCategory='nsw';render(videos.filter(v=>v.kind==='photo'))}
-function openPhoto(i){const v=window.current[i];if(!v)return;let o=document.getElementById('photoView');if(!o){o=document.createElement('div');o.id='photoView';o.className='photoview';o.onclick=()=>o.remove();document.body.appendChild(o)}o.innerHTML=`<img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(v.id)}&sz=w1600" alt="">`}function esc(s=''){return s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
-async function load(){try{const r=await fetch('/api/videos');if(!r.ok)throw new Error('Could not load videos');const x=await r.json();let counts={};let legacyCountsAvailable=true;try{const vr=await fetch('/api/views');if(!vr.ok)throw new Error('Could not load view counts');counts=await vr.json()}catch(e){legacyCountsAvailable=false;console.error(e)}let ov={overrides:{},thumbs:{}};try{const orr=await fetch('/api/overrides');if(orr.ok)ov=await orr.json()}catch(e){console.error(e)}videos=[...x,...legacy].filter(v=>!(ov.overrides[v.id]&&ov.overrides[v.id].hidden)).map(v=>{const o=ov.overrides[v.id]||{};const tv=ov.thumbs[v.id];return{...v,category:o.category||v.category||'main',title:o.title||v.title,thumbnail:tv?`/thumbs/${v.id}.jpg?v=${tv}`:v.thumbnail,views:counts[v.id]??v.views??0,viewCountAvailable:!v.legacy||legacyCountsAvailable}});filterAll()}catch(e){console.error('Could not load videos',e);videos=legacy.map(v=>({...v,category:'main',viewCountAvailable:false}));filterAll()}}
-document.getElementById('search').oninput=e=>{let q=e.target.value.toLowerCase();render(videos.filter(v=>(currentCategory==='nsw'?v.kind==='photo':currentCategory==='viral'?isViral(v):(v.kind!=='photo'&&!isViral(v)))&&v.title.toLowerCase().includes(q)))};
-// Old upload path (browser -> server -> Drive). Kept as a fallback.
-async function uploadViaServer(form){const r=await fetch('/api/upload',{method:'POST',body:new FormData(form)});const x=await r.json();if(!r.ok)throw Object.assign(new Error(x.error||'Upload failed'),{noFallback:true});return x}
-// New: browser sends the video straight to your Drive in chunks (resumable upload). Visitors get no Drive access.
-function putChunk(url,blob,start,end,total,onBytes){return new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Range',`bytes ${start}-${end-1}/${total}`);x.upload.onprogress=e=>{if(e.lengthComputable)onBytes(start+e.loaded)};x.onload=()=>resolve(x);x.onerror=()=>reject(new Error('network'));x.ontimeout=()=>reject(new Error('network'));x.send(blob)})}
-async function uploadResumable(file,title,onPercent){
- const sr=await fetch('/api/upload/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,size:file.size,mimeType:file.type})});
- const s=await sr.json().catch(()=>({}));if(!sr.ok)throw Object.assign(new Error(s.error||'Could not start upload'),{noFallback:true});
- const CHUNK=8*1024*1024;let offset=0,started=false,finished=false;
- while(offset<file.size&&!finished){
-  const end=Math.min(offset+CHUNK,file.size);let x=null,tries=0;
-  while(!x){try{x=await putChunk(s.uploadUrl,file.slice(offset,end),offset,end,file.size,b=>onPercent(Math.floor(b*100/file.size)))}catch(err){if(!started)throw err;if(++tries>5)throw Object.assign(new Error('Upload interrupted. Please try again.'),{noFallback:true});await new Promise(r=>setTimeout(r,1000*tries))}
-   if(x&&x.status>=500){x=null;if(++tries>5)throw Object.assign(new Error('Google Drive is busy. Please try again.'),{noFallback:true});await new Promise(r=>setTimeout(r,1000*tries))}}
-  if(x.status===200||x.status===201){finished=true;offset=file.size}
-  else if(x.status===308){started=true;const rg=x.getResponseHeader('Range');offset=rg?parseInt(rg.split('-')[1],10)+1:end}
-  else throw Object.assign(new Error('Google Drive rejected the upload.'),{noFallback:started});
-  started=true;
- }
- const cr=await fetch('/api/upload/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:s.token,title:title})});
- const item=await cr.json().catch(()=>({}));if(!cr.ok)throw Object.assign(new Error(item.error||'Upload failed'),{noFallback:true});return item}
-document.getElementById('uploadForm').onsubmit=async e=>{e.preventDefault();const form=e.target;const s=document.getElementById('uploadStatus');const btn=form.querySelector('.submit');const file=form.elements['video'].files[0];btn.disabled=true;s.textContent='Uploading... 0%';
- try{
-  if(!file||!file.type.startsWith('video/'))throw Object.assign(new Error('Please choose a video file'),{noFallback:true});
-  let item;try{item=await uploadResumable(file,form.elements['title'].value,p=>{s.textContent=`Uploading... ${p}%`})}
-  catch(err){if(err.noFallback)throw err;console.warn('Direct upload failed, using server upload',err);s.textContent='Uploading...';item=await uploadViaServer(form)}
-  s.textContent='Creating thumbnail...';await makeUploadThumb(item,file);
-  s.textContent='Uploaded successfully!';form.reset();await load();setTimeout(closeUpload,800)
- }catch(err){s.textContent=err.message||'Upload failed'}finally{btn.disabled=false}};
-load();
+const isViralItem=v=>v.media!=='photo'&&(v.category==='viral'||VIRAL_TITLES.includes(String(v.title||'').trim().toLowerCase()));
+let me={},items=[],pickFor=null;
+
+async function api(url,opt={}){
+  const o={credentials:'same-origin',...opt,headers:{...(opt.body?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}};
+  if(o.body&&typeof o.body!=='string')o.body=JSON.stringify(o.body);
+  const r=await fetch(url,o);
+  let d={};try{d=await r.json()}catch(e){}
+  if(r.status===401&&!url.includes('/login'))showLogin();
+  if(!r.ok)throw new Error(d.error||('Error '+r.status));
+  return d;
+}
+function say(el,t,cls){el.textContent=t;el.className='msg '+(cls||'')}
+
+/* ---------- login ---------- */
+function showLogin(){$('#app').hidden=true;$('#logout').hidden=true;$('#loginBox').hidden=false;$('#pw').focus()}
+async function start(){
+  try{me=await api('/api/admin/me')}catch(e){me={}}
+  if(!me.configured){
+    $('#loginBox').hidden=false;$('#pw').hidden=true;$('#loginBtn').hidden=true;
+    $('#loginNote').innerHTML='Admin is not set up yet.<br>Add a line <b>ADMIN_PASSWORD=your-password</b> to the <b>.env</b> file, then restart the server and reload this page.';
+    return;
+  }
+  if(!me.loggedIn)return showLogin();
+  $('#loginBox').hidden=true;$('#app').hidden=false;$('#logout').hidden=false;
+  /* Bot count comes from the server's saved list. It is only shown once the
+     real number has loaded, never as a temporary zero. */
+  if(me.bot){
+    $('#botInfo').hidden=false;
+    $('#botInfo').innerHTML=`Telegram bot on · <b>${me.botUsers}</b> users`;
+    $('#statBot').textContent=me.botUsers;
+  }else{
+    $('#botInfo').hidden=false;
+    $('#botInfo').textContent='Telegram bot off';
+    $('#statBot').textContent='–';
+  }
+  loadAll();loadBroadcasts();
+}
+$('#loginBtn').onclick=async()=>{
+  try{
+    await api('/api/admin/login',{method:'POST',body:{password:$('#pw').value}});
+    $('#pw').value='';say($('#loginMsg'),'');start();
+  }catch(e){say($('#loginMsg'),e.message,'bad')}
+};
+$('#pw').onkeydown=e=>{if(e.key==='Enter')$('#loginBtn').click()};
+$('#logout').onclick=async()=>{await api('/api/admin/logout',{method:'POST'}).catch(()=>{});location.reload()};
+
+/* ---------- list ---------- */
+async function loadAll(){
+  const [up,ov,views,html]=await Promise.all([
+    fetch('/api/videos').then(r=>r.json()).catch(()=>[]),
+    fetch('/api/overrides').then(r=>r.json()).catch(()=>({overrides:{},thumbs:{}})),
+    fetch('/api/views').then(r=>r.json()).catch(()=>({})),
+    fetch('/index.html').then(r=>r.text()).catch(()=>'')]);
+  const thumbs=ov.thumbs||{},o=ov.overrides||{};
+  const tsrc=id=>thumbs[id]?`/thumbs/${id}.jpg?v=${thumbs[id]}`:'';
+  const seen=new Set();
+  items=[];
+  for(const v of (Array.isArray(up)?up:[])){
+    if(!v||!v.id||seen.has(v.id))continue;
+    seen.add(v.id);
+    const e=o[v.id]||{};
+    items.push({
+      id:v.id,kind:'uploaded',media:v.kind||'video',
+      title:e.title||v.title,category:e.category||v.category||'main',
+      views:views[v.id]??v.views??0,
+      thumb:v.kind==='photo'
+        ?`https://drive.google.com/thumbnail?id=${v.id}&sz=w640`
+        :(tsrc(v.id)||v.thumbnail||`https://drive.google.com/thumbnail?id=${v.id}&sz=w640`),
+      hidden:!!e.hidden
+    });
+  }
+  /* Old videos live in index.html; read them from there so there is a single list to maintain. */
+  const re=/\['([^']*)','([^']*)','https:\/\/drive\.google\.com\/file\/d\/([\w-]+)\/preview'\]/g;
+  let m;
+  while((m=re.exec(html))){
+    const id=m[3];
+    if(seen.has(id))continue;
+    seen.add(id);
+    const e=o[id]||{};
+    items.push({id,kind:'old',media:'video',title:e.title||m[1],category:e.category||'main',
+      views:views[id]??0,thumb:tsrc(id)||`https://drive.google.com/thumbnail?id=${id}&sz=w640`,hidden:!!e.hidden});
+  }
+  render();
+}
+function render(){
+  const vids=items.filter(v=>v.media!=='photo');
+  const photos=items.filter(v=>v.media==='photo');
+  $('#statVideos').textContent=vids.length;
+  $('#statViral').textContent=vids.filter(isViralItem).length;
+  $('#statPhotos').textContent=photos.length;
+  $('#count').textContent=vids.length?`(${vids.length})`:'';
+  $('#photoCount').textContent=photos.length?`(${photos.length})`:'';
+
+  $('#photoList').innerHTML=photos.length?photos.map(v=>`
+    <div class="photocard" data-id="${esc(v.id)}">
+      <img src="${esc(v.thumb)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <div class="pact"><button class="danger" data-a="del">Delete Photo</button></div>
+    </div>`).join('')
+    :'<div class="empty">No photos yet.</div>';
+
+  const q=$('#adminSearch').value.trim().toLowerCase();
+  const f=$('#adminFilter').value;
+  const shown=vids.filter(v=>{
+    if(q&&!String(v.title||'').toLowerCase().includes(q))return false;
+    if(f==='viral')return isViralItem(v);
+    if(f==='main')return !isViralItem(v);
+    if(f==='hidden')return v.hidden;
+    return true;
+  });
+  $('#list').innerHTML=shown.length?shown.map(v=>`
+    <div class="row${v.hidden?' hidden-row':''}" data-id="${esc(v.id)}">
+      <div class="tb">${v.thumb?`<img src="${esc(v.thumb)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span>${v.thumb?'':'No thumbnail yet'}</span></div>
+      <div>
+        <div class="badges">
+          <span class="badge ${v.kind==='old'?'old':''}">${v.kind==='old'?'Old video':'Uploaded'}</span>
+          ${isViralItem(v)?'<span class="badge viral">Viral</span>':''}
+          ${v.hidden?'<span class="badge hid">Hidden from site</span>':''}
+          <span>${v.views} views</span>
+        </div>
+        <div class="line">
+          <input class="field t" value="${esc(v.title)}" placeholder="Title">
+          <button data-a="num" title="Use next number">#</button>
+        </div>
+        <select class="field c">
+          <option value="main"${(v.category!=='nsw'&&v.category!=='viral')?' selected':''}>Category: Main</option>
+          <option value="viral"${v.category==='viral'?' selected':''}>Category: Viral</option>
+          <option value="nsw"${v.category==='nsw'?' selected':''}>Category: NSFW-Photo</option>
+        </select>
+        <div class="actions">
+          <button class="primary" data-a="save">Save</button>
+          <button data-a="img">Thumbnail: choose image</button>
+          <button data-a="frame">Thumbnail: frame at</button>
+          <input type="number" class="sec" min="0" value="3" title="seconds"> s
+          <button data-a="reset" title="Back to automatic thumbnail">Reset</button>
+          ${v.kind==='old'
+            ?`<button data-a="hide">${v.hidden?'Show on site':'Hide from site'}</button>`
+            :'<button class="danger" data-a="del">Delete</button>'}
+        </div>
+        <div class="msg"></div>
+      </div>
+    </div>`).join('')
+    :`<div class="empty">${vids.length?'No videos match this search.':'No videos yet.'}</div>`;
+}
+$('#adminSearch').addEventListener('input',render);
+$('#adminFilter').addEventListener('change',render);
+
+/* Next number = highest proper "Video N" title + 1. Timestamp-like names never count. */
+function nextNumber(){
+  let max=0;
+  const all=[...items.map(v=>v.title),...[...document.querySelectorAll('.row .t')].map(i=>i.value)];
+  for(const t of all){
+    const m=/^Video\s+(\d+)$/i.exec(String(t||'').trim());
+    if(m&&+m[1]<100000)max=Math.max(max,+m[1]);
+  }
+  return max+1;
+}
+$('#upNext').onclick=()=>{$('#upTitle').value='Video '+nextNumber()};
+
+async function listClick(e){
+  const b=e.target.closest('button[data-a]');if(!b)return;
+  const row=b.closest('.row,.photocard'),id=row.dataset.id;
+  const msg=row.querySelector('.msg')||$('#phMsg');
+  const v=items.find(x=>x.id===id),a=b.dataset.a;
+  try{
+    if(a==='num'){row.querySelector('.t').value='Video '+nextNumber();return}
+    if(a==='save'){
+      await api('/api/admin/videos/'+encodeURIComponent(id),{method:'PUT',body:{title:row.querySelector('.t').value,category:row.querySelector('.c').value}});
+      v.title=row.querySelector('.t').value;v.category=row.querySelector('.c').value;
+      say(msg,'Saved','ok');render();return;
+    }
+    if(a==='hide'){
+      await api('/api/admin/videos/'+encodeURIComponent(id),{method:'PUT',body:{hidden:!v.hidden}});
+      v.hidden=!v.hidden;render();return;
+    }
+    if(a==='del'){
+      if(!confirm(`Delete "${v.title}"?\n\nIt is removed from the site and the file is moved to your Google Drive trash.`))return;
+      const r=await api('/api/admin/videos/'+encodeURIComponent(id),{method:'DELETE'});
+      items=items.filter(x=>x.id!==id);render();
+      say(v.media==='photo'?$('#phMsg'):$('#upMsg'),
+        r.trashed?'Deleted (file is in your Drive trash).':'Removed from site, but the Drive file could not be trashed. Delete it in Drive by hand.',
+        r.trashed?'ok':'bad');
+      return;
+    }
+    if(a==='img'){pickFor=id;$('#imgPick').click();return}
+    if(a==='frame'){
+      say(msg,'Making thumbnail...');
+      const sec=+row.querySelector('.sec').value||0;
+      let done=false;
+      try{
+        const img=await grabFrame('/api/videos/'+encodeURIComponent(id)+'/stream',sec);
+        await api('/api/admin/videos/'+encodeURIComponent(id)+'/thumbnail',{method:'POST',body:{image:img}});
+        done=true;
+      }catch(err){console.warn(err)}
+      if(!done)await api('/api/admin/videos/'+encodeURIComponent(id)+'/thumbnail/auto',{method:'POST',body:{time:sec}});
+      setThumb(row,id);say(msg,'Thumbnail updated','ok');return;
+    }
+    if(a==='reset'){
+      say(msg,'Resetting...');
+      const r=await api('/api/admin/videos/'+encodeURIComponent(id)+'/thumbnail',{method:'DELETE'});
+      v.thumb='';
+      if(r.regenerated)setThumb(row,id,r.v);
+      else row.querySelector('.tb').innerHTML='<span>Will be created automatically</span>';
+      say(msg,'Reset to automatic thumbnail','ok');return;
+    }
+  }catch(err){say(msg,err.message,'bad')}
+}
+$('#list').addEventListener('click',listClick);
+$('#photoList').addEventListener('click',listClick);
+function setThumb(row,id,ver){
+  row.querySelector('.tb').innerHTML=`<img src="/thumbs/${encodeURIComponent(id)}.jpg?v=${ver||Date.now()}" alt="">`;
+}
+
+/* Choose your own thumbnail image. */
+$('#imgPick').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';
+  if(!f||!pickFor)return;
+  const id=pickFor;pickFor=null;
+  const row=document.querySelector(`.row[data-id="${CSS.escape(id)}"]`);
+  if(!row)return;
+  const msg=row.querySelector('.msg');
+  try{
+    say(msg,'Uploading thumbnail...');
+    const bmp=await new Promise((res,rej)=>{
+      const i=new Image();
+      i.onload=()=>res(i);i.onerror=()=>rej(new Error('Could not read this image'));
+      i.src=URL.createObjectURL(f);
+    });
+    const c=document.createElement('canvas');c.width=640;c.height=360;
+    const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,640,360);
+    const s=Math.max(640/bmp.width,360/bmp.height),w=bmp.width*s,h=bmp.height*s;
+    x.drawImage(bmp,(640-w)/2,(360-h)/2,w,h);
+    await api('/api/admin/videos/'+encodeURIComponent(id)+'/thumbnail',{method:'POST',body:{image:c.toDataURL('image/jpeg',0.88)}});
+    setThumb(row,id);say(msg,'Thumbnail updated','ok');
+  }catch(err){say(msg,err.message,'bad')}
+};
+
+/* Grab one frame of a video in the browser. */
+function grabFrame(src,time){
+  return new Promise((resolve,reject)=>{
+    const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';
+    let done=false;
+    const fin=(fn,val)=>{if(done)return;done=true;clearTimeout(t);v.removeAttribute('src');v.load();fn(val)};
+    const t=setTimeout(()=>fin(reject,new Error('timeout')),25000);
+    v.onloadedmetadata=()=>{
+      const d=v.duration;
+      try{v.currentTime=time!=null?Math.min(time,isFinite(d)?Math.max(0,d-0.1):time):(isFinite(d)&&d>2?Math.min(d*0.1,10):0.1)}
+      catch(e){fin(reject,e)}
+    };
+    v.onseeked=()=>{
+      try{
+        const w=640,h=Math.round(w*(v.videoHeight||360)/(v.videoWidth||640));
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        c.getContext('2d').drawImage(v,0,0,w,h);
+        fin(resolve,c.toDataURL('image/jpeg',0.85));
+      }catch(e){fin(reject,e)}
+    };
+    v.onerror=()=>fin(reject,new Error('video error'));
+    v.src=src;
+  });
+}
+
+/* ---------- upload: straight to Drive in chunks, server route as fallback ---------- */
+function putChunk(url,blob,start,end,total,onBytes){
+  return new Promise((resolve,reject)=>{
+    const x=new XMLHttpRequest();
+    x.open('PUT',url);
+    x.setRequestHeader('Content-Range',`bytes ${start}-${end-1}/${total}`);
+    x.upload.onprogress=e=>{if(e.lengthComputable)onBytes(start+e.loaded)};
+    x.onload=()=>resolve(x);
+    x.onerror=()=>reject(new Error('network'));
+    x.ontimeout=()=>reject(new Error('network'));
+    x.send(blob);
+  });
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function uploadResumable(file,title,category,onPercent,kind='video'){
+  const s=await api('/api/upload/session',{method:'POST',body:{name:file.name,size:file.size,mimeType:file.type,kind}})
+    .catch(e=>{throw Object.assign(e,{noFallback:true})});
+  const CHUNK=8*1024*1024;
+  let offset=0,started=false,finished=false;
+  while(offset<file.size&&!finished){
+    const end=Math.min(offset+CHUNK,file.size);
+    let x=null,tries=0;
+    while(!x){
+      try{x=await putChunk(s.uploadUrl,file.slice(offset,end),offset,end,file.size,b=>onPercent(Math.floor(b*100/file.size)))}
+      catch(err){
+        if(!started)throw err;
+        if(++tries>5)throw Object.assign(new Error('Upload interrupted. Please try again.'),{noFallback:true});
+        await wait(1000*tries);
+      }
+      if(x&&x.status>=500){
+        x=null;
+        if(++tries>5)throw Object.assign(new Error('Google Drive is busy. Please try again.'),{noFallback:true});
+        await wait(1000*tries);
+      }
+    }
+    if(x.status===200||x.status===201){finished=true;offset=file.size}
+    else if(x.status===308){
+      started=true;
+      const rg=x.getResponseHeader('Range');
+      offset=rg?parseInt(rg.split('-')[1],10)+1:end;
+    }else throw Object.assign(new Error('Google Drive rejected the upload.'),{noFallback:started});
+    started=true;
+  }
+  return api('/api/upload/complete',{method:'POST',body:{token:s.token,title,category,kind}});
+}
+async function uploadViaServer(file,title,category,kind='video'){
+  const fd=new FormData();
+  fd.append('title',title);fd.append('category',category);fd.append('kind',kind);fd.append('video',file);
+  const r=await fetch('/api/upload',{method:'POST',body:fd,credentials:'same-origin'});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Upload failed');
+  return d;
+}
+async function uploadOne(file,title,category,kind,onPercent,onFallback){
+  try{
+    return await uploadResumable(file,title,category,onPercent,kind);
+  }catch(err){
+    if(err.noFallback)throw err;
+    console.warn('Direct upload failed, using server upload',err);
+    if(onFallback)onFallback();
+    return uploadViaServer(file,title,category,kind);
+  }
+}
+
+$('#upBtn').onclick=async()=>{
+  const files=[...$('#upFile').files],msg=$('#upMsg'),bar=$('#upBar'),btn=$('#upBtn');
+  if(!files.length||files.some(f=>!f.type.startsWith('video/')))return say(msg,'Please choose video file(s).','bad');
+  const multi=files.length>1;
+  let num=nextNumber();
+  if(!multi&&!$('#upTitle').value.trim())return say(msg,'Please enter a title (or press “Next #”).','bad');
+  btn.disabled=true;bar.style.display='block';
+  let done=0;const failed=[];
+  for(let i=0;i<files.length;i++){
+    const file=files[i];
+    const title=multi?('Video '+(num++)):$('#upTitle').value.trim();
+    bar.value=0;
+    say(msg,`Uploading ${i+1}/${files.length} — ${title}... 0%`);
+    try{
+      const item=await uploadOne(file,title,$('#upCategory').value,'video',
+        p=>{bar.value=p;say(msg,`Uploading ${i+1}/${files.length} — ${title}... ${p}%`)},
+        ()=>say(msg,`Uploading ${i+1}/${files.length} (slower route)...`));
+      const u=URL.createObjectURL(file);
+      try{
+        const img=await grabFrame(u);
+        await fetch(`/api/videos/${encodeURIComponent(item.id)}/thumbnail`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:img})});
+      }catch(e){console.warn('browser thumbnail skipped',e)}
+      finally{URL.revokeObjectURL(u)}
+      done++;
+    }catch(err){
+      console.error('Upload failed for',title,err);
+      failed.push(title);
+    }
+  }
+  bar.style.display='none';btn.disabled=false;
+  if(done&&!failed.length){
+    say(msg,multi?`${done} videos uploaded! Bot se sab ko message bhi chala gaya.`:'Uploaded! Bot se sab ko message bhi chala gaya.','ok');
+    $('#upTitle').value='';$('#upFile').value='';
+  }else if(done){
+    say(msg,`${done} ho gaye, ${failed.length} nahi hue: ${failed.join(', ')}. Unhe phir se try karo.`,'bad');
+  }else{
+    say(msg,'Upload nahi hua. Phir se try karo.','bad');
+  }
+  if(done)await loadAll();
+};
+
+$('#phBtn').onclick=async()=>{
+  const files=[...$('#phFile').files],msg=$('#phMsg'),bar=$('#phBar'),btn=$('#phBtn');
+  if(!files.length||files.some(f=>!f.type.startsWith('image/')))return say(msg,'Please choose photo(s).','bad');
+  btn.disabled=true;bar.style.display='block';
+  let done=0,failed=0;
+  for(let i=0;i<files.length;i++){
+    bar.value=0;
+    say(msg,`Uploading photo ${i+1}/${files.length}... 0%`);
+    const title='Photo '+(Date.now()+i);
+    try{
+      await uploadOne(files[i],title,'nsw','photo',
+        p=>{bar.value=p;say(msg,`Uploading photo ${i+1}/${files.length}... ${p}%`)},
+        ()=>say(msg,`Uploading photo ${i+1}/${files.length} (dusre raste se)...`));
+      done++;
+    }catch(err){
+      console.error('Photo upload failed',err);
+      failed++;
+    }
+  }
+  bar.style.display='none';btn.disabled=false;
+  if(done&&!failed){say(msg,`${done} photo(s) uploaded to NSFW-Photo.`,'ok');$('#phFile').value=''}
+  else if(done)say(msg,`${done} ho gaye, ${failed} nahi hue. Unhe phir se try karo.`,'bad');
+  else say(msg,'Photo upload nahi hua. Phir se try karo.','bad');
+  if(done)await loadAll();
+};
+
+/* ---------- bot message ---------- */
+$('#bcBtn').onclick=async()=>{
+  const text=$('#bcText').value.trim(),msg=$('#bcMsg'),btn=$('#bcBtn');
+  if(!text)return say(msg,'Pehle message likho.','bad');
+  if(!confirm('Ye message un sab logo ko jayega jinhone bot start kiya hai. Bhejun?'))return;
+  btn.disabled=true;say(msg,'Bhej raha hoon...');
+  try{
+    const r=await api('/api/admin/broadcast',{method:'POST',body:{text}});
+    say(msg,`Bhej diya — ${r.sent}/${r.total} logo ko gaya${r.failed?`, ${r.failed} ko nahi gaya (bot block kiya hoga)`:''}.`,'ok');
+    $('#bcText').value='';loadBroadcasts();
+  }catch(err){
+    say(msg,err.message==='Error 404'
+      ?'Server par nayi server.js abhi deploy nahi hui hai — GitHub me server.js badal kar Render deploy hone do, phir bhejo.'
+      :(err.message||'Message nahi gaya'),'bad');
+  }finally{btn.disabled=false}
+};
+async function loadBroadcasts(){
+  const box=$('#bcList');if(!box)return;
+  try{
+    const list=await api('/api/admin/broadcasts');
+    box.innerHTML=list.length
+      ?('<p class="note" style="margin-top:14px">Bheje hue bot message — Delete dabane se users ki taraf se bhi delete ho jayega (48 ghante ke andar wale).</p>'
+        +list.map(b=>`
+          <div class="bc-row">
+            <div class="meta">
+              <div class="title">${esc(String(b.text||'').split('\n')[0])}</div>
+              <div class="sub">${new Date(b.at).toLocaleString()} · ${b.count} users${b.deleted?' · Deleted':''}</div>
+            </div>
+            ${b.deleted?'':`<button class="danger" data-bc-del="${esc(b.id)}">Delete</button>`}
+          </div>`).join(''))
+      :'';
+  }catch(e){box.innerHTML=''}
+}
+$('#bcList').addEventListener('click',async e=>{
+  const btn=e.target.closest('button[data-bc-del]');if(!btn)return;
+  if(!confirm('Ye message sab users ki taraf se delete ho jayega. Karun?'))return;
+  btn.disabled=true;btn.textContent='Deleting...';
+  try{
+    const r=await api(`/api/admin/broadcasts/${encodeURIComponent(btn.dataset.bcDel)}/delete`,{method:'POST',body:{}});
+    say($('#bcMsg'),`Delete ho gaya — ${r.deleted} users ki taraf se hat gaya${r.failed?`, ${r.failed} nahi hata (48 ghante se purana hoga)`:''}.`,'ok');
+  }catch(err){say($('#bcMsg'),err.message||'Delete nahi hua','bad')}
+  loadBroadcasts();
+});
+
+start();
 </script>
-<script>
-
-// ===== Watch page helpers (browser Back / logo return to the feed) =====
-let __noPush=false,__feedY=0,__inWatch=false;
-function watchOpened(v){
- if(!__inWatch){__feedY=window.scrollY;__inWatch=true}
- if(__noPush)__noPush=false;else{try{history.pushState({watch:v.id},'','#v='+encodeURIComponent(v.id))}catch(e){}}
- document.title=`${v.title} - StreamHub`;window.scrollTo(0,0)}
-function watchClosed(){
- document.title='StreamHub';
- if(history.state&&history.state.watch){try{history.back()}catch(e){}}else if(location.hash.startsWith('#v=')){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
- if(__inWatch){__inWatch=false;const y=__feedY;requestAnimationFrame(()=>window.scrollTo(0,y))}}
-function goHome(){if(!document.getElementById('watchView').hidden)closePlayer();else window.scrollTo(0,0)}
-window.addEventListener('popstate',e=>{const w=e.state&&e.state.watch;if(w){__noPush=true;if(document.getElementById('watchView').hidden)__feedY=window.scrollY;playVideoById(w);if(__noPush)__noPush=false}else if(!document.getElementById('watchView').hidden)closePlayer()});
-document.getElementById('search').addEventListener('input',()=>{if(!document.getElementById('watchView').hidden)closePlayer()});
-
-
-// ===== Telegram Mini App (only active when opened inside Telegram) =====
-window.addEventListener('load',()=>{
- const tg=window.Telegram&&window.Telegram.WebApp;if(!tg||!tg.platform||tg.platform==='unknown')return;
- document.documentElement.classList.add('in-tg');
- try{tg.ready();tg.expand()}catch(e){}
- try{tg.setHeaderColor('#0f0f0f');tg.setBackgroundColor('#0f0f0f')}catch(e){}
- try{if(tg.disableVerticalSwipes)tg.disableVerticalSwipes()}catch(e){}
- const wv=document.getElementById('watchView'),bb=tg.BackButton;if(!bb)return;
- bb.onClick(()=>{if(window.__ytpExitFs&&window.__ytpExitFs())return;if(!wv.hidden)closePlayer()});
- const sync=()=>{try{wv.hidden?bb.hide():bb.show()}catch(e){}};
- new MutationObserver(sync).observe(wv,{attributes:true,attributeFilter:['hidden']});sync()});
-
-// ===== Auto thumbnails: grab a frame from the video itself =====
-let thumbQ=Promise.resolve();
-function grabFrame(src){return new Promise((resolve,reject)=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';let done=false;
- const finish=(fn,val)=>{if(done)return;done=true;clearTimeout(t);v.removeAttribute('src');v.load();fn(val)};
- const t=setTimeout(()=>finish(reject,new Error('timeout')),25000);
- v.onloadedmetadata=()=>{const d=v.duration;try{v.currentTime=isFinite(d)&&d>2?Math.min(d*0.1,10):0.1}catch(e){finish(reject,e)}};
- v.onseeked=()=>{try{const w=640,h=Math.round(w*(v.videoHeight||360)/(v.videoWidth||640));const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0,w,h);finish(resolve,c.toDataURL('image/jpeg',0.8))}catch(e){finish(reject,e)}};
- v.onerror=()=>finish(reject,new Error('video error'));
- v.src=src})}
-async function saveThumb(id,image){const r=await fetch(`/api/videos/${encodeURIComponent(id)}/thumbnail`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image})});if(!r.ok)throw new Error('thumbnail not saved')}
-async function makeUploadThumb(item,file){if(!item||!item.id)return;const u=URL.createObjectURL(file);try{await saveThumb(item.id,await grabFrame(u))}catch(e){console.warn('Could not create thumbnail',e)}finally{URL.revokeObjectURL(u)}}
-// Image failed to load: try our stored thumbnail, otherwise create one from the video stream and store it.
-function thumbFallback(img){const id=img.dataset.vid;if(!id){img.style.display='none';return}
- if(!img.dataset.local){img.dataset.local='1';img.src=`/thumbs/${encodeURIComponent(id)}.jpg`;return}
- if(img.dataset.gen){img.style.display='none';return}
- img.dataset.gen='1';
- thumbQ=thumbQ.then(async()=>{try{const url=await grabFrame(`/api/videos/${encodeURIComponent(id)}/stream`);try{await saveThumb(id,url)}catch(e){console.warn(e)}img.src=url;img.style.display=''}catch(e){console.warn('Thumbnail failed for',id,e);img.style.display='none'}})}
-
-// ===== YouTube-style player controls (no download option anywhere) =====
-(function(){
- const $=id=>document.getElementById(id);const p=$('player'),box=$('ytp'),prog=$('ytpProgress'),menu=$('ytpMenu');
- const fmt=t=>{if(!isFinite(t))t=0;t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
- const PLAY='M8 5v14l11-7z',PAUSE='M6 5h4v14H6zm8 0h4v14h-4z';
- const VOL='M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z',MUTE='M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z';
- const toggle=()=>{p.paused?p.play().catch(()=>{}):p.pause()};
- const flash=(txt,side)=>{const f=$('ytpFlash');f.textContent=txt;f.style.left=side==='l'?'12%':side==='r'?'auto':'50%';f.style.right=side==='r'?'12%':'auto';f.style.transform=side==='c'?'translate(-50%,-50%)':'translateY(-50%)';f.classList.add('show');clearTimeout(flash.t);flash.t=setTimeout(()=>f.classList.remove('show'),600)};
- const seekBy=d=>{if(isFinite(p.duration)){p.currentTime=Math.max(0,Math.min(p.duration,p.currentTime+d))}};
- const upd=()=>{const d=p.duration,c=p.currentTime;const pc=isFinite(d)&&d>0?c/d*100:0;$('ytpPlayed').style.width=pc+'%';$('ytpKnob').style.left=pc+'%';$('ytpTime').textContent=fmt(c)+' / '+fmt(d)};
- const buf=()=>{try{const b=p.buffered,d=p.duration;if(b.length&&d)$('ytpBuf').style.width=(b.end(b.length-1)/d*100)+'%'}catch(e){}};
- const vis=()=>{box.classList.toggle('ytp-paused',p.paused);$('ytpPlayIcon').setAttribute('d',p.paused?PLAY:PAUSE)};
- p.addEventListener('play',vis);p.addEventListener('pause',vis);p.addEventListener('ended',vis);
- p.addEventListener('timeupdate',upd);p.addEventListener('durationchange',upd);p.addEventListener('progress',buf);
- p.addEventListener('loadstart',()=>{$('ytpBuf').style.width='0';$('ytpPlayed').style.width='0';$('ytpKnob').style.left='0';$('ytpTime').textContent='0:00 / 0:00';box.classList.add('ytp-loading');vis()});
- ['waiting','seeking'].forEach(e=>p.addEventListener(e,()=>box.classList.add('ytp-loading')));
- ['playing','canplay','seeked','loadeddata','error','emptied'].forEach(e=>p.addEventListener(e,()=>{if(e!=='emptied'||!p.getAttribute('src'))box.classList.remove('ytp-loading')}));
- // volume
- const vol=$('ytpVol');const volUi=()=>{$('ytpVolIcon').setAttribute('d',p.muted||p.volume===0?MUTE:VOL);vol.value=p.muted?0:p.volume};
- vol.oninput=()=>{p.volume=+vol.value;p.muted=p.volume===0;volUi()};
- $('ytpMute').onclick=()=>{p.muted=!p.muted;if(!p.muted&&p.volume===0)p.volume=.5;volUi()};
- p.addEventListener('volumechange',volUi);
- // seek bar (click + drag)
- let drag=false;const at=e=>{const r=prog.getBoundingClientRect();const x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));if(isFinite(p.duration)){p.currentTime=x*p.duration;upd()}};
- prog.addEventListener('pointerdown',e=>{drag=true;prog.classList.add('drag');prog.setPointerCapture(e.pointerId);at(e)});
- prog.addEventListener('pointermove',e=>{if(drag)at(e)});
- prog.addEventListener('pointerup',()=>{drag=false;prog.classList.remove('drag')});
- // click = play/pause, double click = seek 10s on sides / fullscreen in the middle
- let ct=null;
- p.addEventListener('click',()=>{if(!menu.hidden){menu.hidden=true;return}clearTimeout(ct);ct=setTimeout(toggle,220)});
- p.addEventListener('dblclick',e=>{clearTimeout(ct);const r=p.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;if(x<.33){seekBy(-10);flash('« 10s','l')}else if(x>.67){seekBy(10);flash('10s »','r')}else fs()});
- $('ytpBig').onclick=toggle;$('ytpPlay').onclick=toggle;
- // speed menu
- [0.5,0.75,1,1.25,1.5,2].forEach(sp=>{const b=document.createElement('button');b.textContent=sp===1?'Normal':sp+'x';b.dataset.sp=sp;b.onclick=()=>{p.playbackRate=sp;menu.hidden=true};menu.appendChild(b)});
- const spUi=()=>{$('ytpSpeed').textContent=p.playbackRate+'x';menu.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.sp===p.playbackRate))};
- p.addEventListener('ratechange',spUi);spUi();
- $('ytpSpeed').onclick=()=>{menu.hidden=!menu.hidden};
- // fullscreen (on the wrapper so our controls stay visible)
- const fake=on=>{box.classList.toggle('ytp-fake-fs',on);document.body.style.overflow=on?'hidden':''};
- window.__ytpExitFs=()=>{if(box.classList.contains('ytp-fake-fs')){fake(false);return true}return false};
- function fs(){if(window.__ytpExitFs())return;if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}else if(box.requestFullscreen){box.requestFullscreen().catch(()=>fake(true))}else if(box.webkitRequestFullscreen){try{box.webkitRequestFullscreen()}catch(e){fake(true)}}else if(p.webkitEnterFullscreen)p.webkitEnterFullscreen();else fake(true)}
- $('ytpFull').onclick=fs;
- // auto-hide controls
- let it=null;const wake=()=>{box.classList.remove('ytp-idle');clearTimeout(it);it=setTimeout(()=>box.classList.add('ytp-idle'),2500)};
- ['mousemove','touchstart','pointerdown','keydown'].forEach(e=>box.addEventListener(e,wake));box.addEventListener('mouseleave',()=>{if(!p.paused)box.classList.add('ytp-idle')});
- // keyboard shortcuts while the player is open
- document.addEventListener('keydown',e=>{if(document.getElementById('watchView').hidden||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&t.type!=='range')return;
-  const k=e.key;let h=true;
-  if(k===' '||k==='k'||k==='K')toggle();else if(k==='ArrowLeft'){seekBy(-5);flash('« 5s','l')}else if(k==='ArrowRight'){seekBy(5);flash('5s »','r')}else if(k==='j'||k==='J'){seekBy(-10);flash('« 10s','l')}else if(k==='l'||k==='L'){seekBy(10);flash('10s »','r')}
-  else if(k==='ArrowUp'){p.volume=Math.min(1,p.volume+.1);p.muted=false}else if(k==='ArrowDown'){p.volume=Math.max(0,p.volume-.1)}else if(k==='m'||k==='M')p.muted=!p.muted;else if(k==='f'||k==='F')fs();
-  else if(/^[0-9]$/.test(k)&&isFinite(p.duration))p.currentTime=p.duration*(+k)/10;else h=false;
-  if(h){e.preventDefault();wake()}});
- // no right-click menu / drag-save on the player
- box.addEventListener('contextmenu',e=>e.preventDefault());box.addEventListener('dragstart',e=>e.preventDefault());
- vis();volUi();
-})();
-</script></body></html>
+</body>
+</html>
